@@ -45,6 +45,7 @@ What the kit does, and what it cannot do:
   connection. Whether your agent sends your data is decided by the agent and your settings, not by this kit.
 - To limit exposure, use your agent's own controls (permissions, sandbox, deny rules, an empty working folder that
   holds only the file you chose), and prefer a small or synthetic file.
+- The skills ask, before the first read of your file, whether its data may leave the machine. If you say it must stay, or you do not know, they stop and do not read the file.
 - Confidential or export-controlled data: do not use a cloud agent. Use a local model, or write the spec by hand and
   use only the comparison tools.
 

@@ -63,11 +63,11 @@ codex
 
 Type this prompt in either one. It gives the agent the one fact about the time axis that only you have:
 
-> Use the waveform-format-analysis skill on basic.owsy. It is an invented toy format and I may analyze it. The time axis is in seconds: 200 points from 0 to 199 ns, 1 ns apart.
+> Use the waveform-format-analysis skill on basic.owsy. It is an invented toy format, I may analyze it and its data may leave this machine. The time axis is in seconds: 200 points from 0 to 199 ns, 1 ns apart.
 > Write spec.md and give evidence for each claim. Then use waveform-reader-builder and owv-native-reader to build a reader from spec.md, dump its values to actual.jsonl and compare
 > them with basic.expected.jsonl, which a generator computed from formulas. I do not need the OpenWaveViewer plugin. Tell me the result and the evidence level.
 
-The skills tell the agent to do this, in order. If it asks permission to run a command, read the command first. If it asks you a question, answer it.
+The skills tell the agent to do this, in order. Before step 1 it asks whether the data of the file may leave this machine. The prompt already says yes for the sample. If it asks permission to run a command, read the command first. If it asks you a question, answer it.
 
 1. Look at `basic.owsy` with `probe.py`. It reads at most 1 MiB and writes nothing.
 2. Write `spec.md`: header fields, byte order, the time axis and how samples are stored, each with the check that supports it. It checks the time axis against the fact you gave.
@@ -159,11 +159,13 @@ exit code 0: the complete check passed
 | `PARTIAL_MATCH` | 3 | JSONL: nothing differs, but part was not compared (a preview, an unsupported signal). | Dump all the data and compare again. |
 | `not compared`, or exit 2 | 2 | The input is invalid, or no CSV column could be compared. | Read the line that starts with `INVALID` or `not compared:`. It says what to change. |
 
+Often only some signals can be compared. A CSV column that cannot be compared is listed on a `not compared:` line. That is not a difference. If the other columns agree, the run ends with `CONSISTENT` and exit 3; if one differs, with `DIFFERENT` and exit 1. Exit 2 comes only when the CSV is invalid or no column could be compared. The `RESULT` line counts the signals compared (`4 of 5 signals in the file compared` in the example below) and a `not checked (not in the CSV)` line names the others. A JSONL that does not cover everything, for example a preview from `dump.py --max-data` or a signal marked `unsupported`, ends with `PARTIAL_MATCH` and exit 3, and the `RESULT` line names what was left out. Read those lines. Then give each left-out column its signal with `--map`, export the missing signals, or dump all the data and compare again. The parts that were not compared are not passed.
+
 The evidence level says what the result was compared with. L0: the reader builds and passes the conformance check; no value was compared. L1: it equals the agent's own parser, so it can share the agent's misreadings. L2: it equals values that a generator computed from formulas. The generator shares every misreading that is in `spec.md`, so L2 says nothing about your real file. L3: it equals values from the original tool that you supplied; with a CSV it is a screen, not a proof. L0 needs OWV's source tree for the conformance check; without OWV the agent starts at L1.
 
 If you can get a reference JSONL, for example the dump of a different reader you trust, compare JSONL with JSONL. `MATCH` is the only complete check. If all you have is a CSV from the original tool, `CONSISTENT` is the best you can reach. A CSV holds a few points with rounded digits, so a wrong reader can pass. The check gets stronger with more signals in the CSV, more points (a longer run), a time column with enough digits to tell neighbouring samples apart (15 if the tool allows), a second export from another analysis of the same file, and the damaged-file step of the list above.
 
-A CSV file must be UTF-8, with or without a byte order mark. Some Windows tools save UTF-16 instead. The run then ends with exit 2 and `cannot read ... as UTF-8 text`: save the file again as UTF-8.
+A CSV file must be UTF-8, with or without a byte order mark. Some Windows tools save UTF-16 instead. The run then always ends with exit 2 and an `INVALID expected CSV` line, but its text depends on how the file was saved. UTF-16 with a byte order mark (little or big endian) gives `cannot read ... as UTF-8 text`. UTF-16 without one gives another message that the file is not valid, and which one depends on the Python version: for example a cell `is not a number`, with `\x00` characters in the quoted text, or a header row that is too long. The fix is the same: save the file again as UTF-8.
 
 A CSV column is compared when its whole header is the signal's name (`top.vin` or `top/vin`) or when you name it with `--map "CSV NAME=top/vin"`. Headers from other tools, like `v(out)`, rarely match, so expect `--map`. No unit is read: say `--x-scale 1e-9` for a time column in ns and `--y-scale 0.001` for mV. The rules are in [reference.md](reference.md).
 

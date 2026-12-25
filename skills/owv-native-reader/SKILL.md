@@ -62,6 +62,11 @@ python <skills>/owv-native-reader/scripts/install_isolated.py build --id ID --ta
 
 ## Steps
 
+0. Before the first read of the user's file, ask whether its data may leave this machine. It does if this agent runs on a hosted service.
+   Skip the question if the user already answered it for this file.
+   - If the user says it may, go on to step 1.
+   - If the user says it must stay local, or does not know, stop. Do not read, print or summarise the file. Tell the user to use a fully local
+     agent, or to run the tools by hand, and say that nothing was read.
 1. Read `references/abi-digest.md` (2 pages). The normative text is `references/reader-spec.md`; the C contract is
    `references/owv_plugin.h` (and `owv_time.h` for integer time). The copies are pinned, see `references/PINNED.md`.
 2. Copy `assets/reader_template.c` to the work folder as `<id>.c` and replace the parts marked `[FORMAT]`: the layout comment, display name, axis name and unit,

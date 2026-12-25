@@ -251,6 +251,39 @@ def main():
          and outs["off"][0] == 2 and any(ln.startswith("not compared:") and "no reader sample time" in ln for ln in outs["off"][1]),
          {k: v[0] for k, v in outs.items()})
 
+    # 4c. r16: the three statements exist, and the first two are what the tool really does
+    t16 = text.encode("utf-16-le")
+    with open(os.path.join(TMP, "u16le.csv"), "wb") as f:
+        f.write(t16)
+    with open(os.path.join(TMP, "u16be.csv"), "wb") as f:
+        f.write(text.encode("utf-16-be"))
+    with open(os.path.join(TMP, "u16bebom.csv"), "wb") as f:
+        f.write(b"\xfe\xff" + text.encode("utf-16-be"))
+    enc = {n: run(cmp_py, [os.path.join(TMP, n + ".csv"), os.path.join(TMP, "actual.jsonl")], TMP) for n in ("u16le", "u16be", "u16bebom")}
+    enc["u16"] = outs["u16"]
+    enc_ok = (all(v[0] == 2 and any(ln.startswith("INVALID expected CSV") for ln in v[1]) for v in enc.values())
+              and all(any("as UTF-8 text" in ln for ln in enc[n][1]) for n in ("u16", "u16bebom"))
+              and all(not any("as UTF-8 text" in ln for ln in enc[n][1]) for n in ("u16le", "u16be")))  # the text without a BOM depends on the Python version
+    mixed = text.replace("top/vin", "top/vin,v(out)").replace("1.80000e+00", "1.80000e+00,0.1").replace("1.60000e+00", "1.65600e+00,0.2").replace("1.51200e+00", "1.51200e+00,0.3")
+    with open(os.path.join(TMP, "mixed.csv"), "w", newline="\n") as f:
+        f.write(mixed)
+    mx = run(cmp_py, [os.path.join(TMP, "mixed.csv"), os.path.join(TMP, "actual.jsonl")], TMP)
+    bad = run(cmp_py, [os.path.join(TMP, "u8.csv"), os.path.join(TMP, "actual.jsonl")], TMP)
+    pv = run(cmp_py, [os.path.join(TMP, "basic.expected.jsonl"), os.path.join(TMP, "preview.jsonl")], TMP)
+    part_ok = (mx[0] == 3 and any(ln.startswith("not compared: column 'v(out)'") for ln in mx[1]) and any(ln.startswith("RESULT: CONSISTENT") for ln in mx[1])
+               and any(ln.startswith("not checked (not in the CSV)") for ln in mx[1]) and bad[0] == 1
+               and pv[0] == 3 and any(ln.startswith("RESULT: PARTIAL_MATCH") for ln in pv[1]))
+    case("guide: UTF-16 messages (with and without BOM, both endians) and partial results (some columns not compared: CONSISTENT exit 3; preview: PARTIAL_MATCH exit 3) are what the tool prints",
+         enc_ok and part_ok, ({k: v[0] for k, v in enc.items()}, mx[0], bad[0], pv[0]))
+    g16 = guide[guide.index("## Read the result"):guide.index("## Use your own file")]
+    case("guide says: the UTF-16 text depends on the byte order mark, some columns not compared still end in exit 3, and what to do",
+         all(s in g16 for s in ("cannot read ... as UTF-8 text", "is not a number", "save the file again as UTF-8", "ends with `CONSISTENT` and exit 3", "`PARTIAL_MATCH` and exit 3", "not checked (not in the CSV)", "are not passed")), None)
+    gate = ("Before the first read of the user's file, ask whether its data may leave this machine", "stop. Do not read, print or summarise the file", "fully local")
+    sk = ("waveform-format-analysis", "waveform-reader-builder", "owv-native-reader")
+    case("each of the three SKILL.md has the numbered step 0 that stops before the first read (data may leave the machine? no or unknown: stop); safety.md says the same",
+         all(re.search(r"^0\. " + re.escape(gate[0]), read("skills/%s/SKILL.md" % s), re.M) and all(g in re.sub(r"\s+", " ", read("skills/%s/SKILL.md" % s)) for g in gate[1:]) for s in sk)
+         and "may leave the machine" in read("docs/safety.md") and "may leave this machine" in guide, None)
+
     # 5. relative links resolve, and a #heading in a link is a heading of the file linked
     docs = ["README.md"] + [os.path.join("docs", f) for f in sorted(os.listdir(os.path.join(KIT, "docs"))) if f.endswith(".md")]
     broken, n_links = [], 0

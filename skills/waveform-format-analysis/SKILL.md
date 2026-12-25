@@ -63,6 +63,11 @@ Use `python3` on Linux.
 
 ## Steps
 
+0. Before the first read of the user's file, ask whether its data may leave this machine. It does if this agent runs on a hosted service.
+   Skip the question if the user already answered it for this file.
+   - If the user says it may, go on to step 1.
+   - If the user says it must stay local, or does not know, stop. Do not read, print or summarise the file. Tell the user to use a fully local
+     agent, or to run the tools by hand, and say that nothing was read.
 1. Identify the file.
    - Run `probe.py FILE`.
    - Note the size, the magic bytes, text or binary, and strings that look like names or units.
