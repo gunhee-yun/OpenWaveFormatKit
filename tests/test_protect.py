@@ -394,12 +394,12 @@ def test_build_sh():
     case("build.sh P0-1: a library and its mark copied to another folder prove nothing there (the mark is bound to its real path)", rc != 0 and open(os.path.join(d2, "libowsy.so"), "rb").read() == before, o)
     # P0-1: what every release ships, a checksum file made by sha256sum, is no proof
     d3 = fresh()
-    foreign = os.path.join(d3, "libpsfxl.so")
+    foreign = os.path.join(d3, "libforeign.so")
     open(foreign, "wb").write(b"ANOTHER PROJECT'S READER\n")
-    r = subprocess.run(["sha256sum", "libpsfxl.so"], cwd=d3, capture_output=True, text=True)
+    r = subprocess.run(["sha256sum", "libforeign.so"], cwd=d3, capture_output=True, text=True)
     open(foreign + ".sha256", "w").write(r.stdout)
     seeds3 = {foreign: open(foreign, "rb").read(), foreign + ".sha256": open(foreign + ".sha256", "rb").read()}
-    rc, o = sh(src, "psfxl", d3)
+    rc, o = sh(src, "foreign", d3)
     check("build.sh P0-1: a foreign library with its sha256sum checksum file is not replaced, the checksum file is not touched", seeds3, lambda r: r != 0, rc, o)
     # P1-6: a lib<id>.so.sha256 of the user's is never read, rewritten or removed, whether or not the build runs
     d4 = fresh()

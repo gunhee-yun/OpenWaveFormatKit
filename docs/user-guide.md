@@ -157,17 +157,19 @@ exit code 0: the complete check passed
 | `DIFFERENT` | 1 | A point the reader cannot explain. The `FAIL` lines name the signal, the x value, the expected and the found value. | Read the first `FAIL` line. Check the unit, then the reader. Do not widen a tolerance to make it go away. |
 | `CONSISTENT` | 3 | CSV: no point contradicts the reader. This is not a proof, and it is the most a CSV can give. | Read it as "no problem found". The next paragraph says how to make it stronger. |
 | `PARTIAL_MATCH` | 3 | JSONL: nothing differs, but part was not compared (a preview, an unsupported signal). | Dump all the data and compare again. |
-| `not compared`, or exit 2 | 2 | The input is invalid, or no CSV column could be compared. | Read the `not compared:` line. It says what to change. |
+| `not compared`, or exit 2 | 2 | The input is invalid, or no CSV column could be compared. | Read the line that starts with `INVALID` or `not compared:`. It says what to change. |
 
 The evidence level says what the result was compared with. L0: the reader builds and passes the conformance check; no value was compared. L1: it equals the agent's own parser, so it can share the agent's misreadings. L2: it equals values that a generator computed from formulas. The generator shares every misreading that is in `spec.md`, so L2 says nothing about your real file. L3: it equals values from the original tool that you supplied; with a CSV it is a screen, not a proof. L0 needs OWV's source tree for the conformance check; without OWV the agent starts at L1.
 
 If you can get a reference JSONL, for example the dump of a different reader you trust, compare JSONL with JSONL. `MATCH` is the only complete check. If all you have is a CSV from the original tool, `CONSISTENT` is the best you can reach. A CSV holds a few points with rounded digits, so a wrong reader can pass. The check gets stronger with more signals in the CSV, more points (a longer run), a time column with enough digits to tell neighbouring samples apart (15 if the tool allows), a second export from another analysis of the same file, and the damaged-file step of the list above.
 
+A CSV file must be UTF-8, with or without a byte order mark. Some Windows tools save UTF-16 instead. The run then ends with exit 2 and `cannot read ... as UTF-8 text`: save the file again as UTF-8.
+
 A CSV column is compared when its whole header is the signal's name (`top.vin` or `top/vin`) or when you name it with `--map "CSV NAME=top/vin"`. Headers from other tools, like `v(out)`, rarely match, so expect `--map`. No unit is read: say `--x-scale 1e-9` for a time column in ns and `--y-scale 0.001` for mV. The rules are in [reference.md](reference.md).
 
 ### DIFFERENT
 
-Save this as `short.csv` in `owsy-demo` with any text editor (the encoding does not matter). The reader holds 1.656 at 1 ns and the CSV says 1.6:
+Save this as `short.csv` in `owsy-demo` with any text editor, as UTF-8. The reader holds 1.656 at 1 ns and the CSV says 1.6:
 
 ```csv
 time (s),top/vin
@@ -210,8 +212,10 @@ exit code 3: nothing contradicts, nothing is proven
 Prepare three things.
 
 - The file, and what you may do with it. Say this in the prompt. The agent should not open a file you did not clear. The file can stay where it is: give its full path.
-- Trusted numbers: a CSV exported from the original tool for a few signals, with the time written with enough digits to tell neighbouring samples apart (15 if the tool allows). The headers need not match the reader's names: the agent maps them. A JSONL from a different reader you trust is better. Without any, the agent can only report that the reader builds and runs (L0) or agrees with itself (L1).
+- Trusted numbers: a CSV exported from the original tool for a few signals. Export at the time points the simulator stored, not resampled to a uniform step: a time that is no stored sample time cannot be compared (`not compared`, exit 2). Write the time with enough digits to tell neighbouring samples apart (15 if the tool allows). The headers need not match the reader's names: the agent maps them. A JSONL from a different reader you trust is better. Without any, the agent can only report that the reader builds and runs (L0) or agrees with itself (L1).
 - A fact about the time axis that only you know, for example the run length ("a transient from 0 to 10 us") or one time point. Put it in the prompt. If you leave it out, the agent asks.
+
+If the data must stay on your machine, do not use an agent that sends what it reads to a hosted service. Use a fully local agent, or run the tools by hand as in the sample above and give no agent the file. [safety.md](safety.md) says more.
 
 Start the agent in your project folder (skills installed as above) and type a prompt like this, with your own values in place of the angle brackets:
 

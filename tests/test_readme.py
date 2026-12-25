@@ -234,6 +234,23 @@ def main():
     case("guide has the exit codes 0, 1, 2 and 3 in its table", all(f"| {c} |" in sec for c in "0123"))
     case("the documents have no em dash", all("\u2014" not in read(r) for r in DOCS))
 
+    # 4b. the two CSV rules the guide states: UTF-8 only, and the time column on the reader's own sample times
+    cmp_py = os.path.join(SK, "waveform-reader-builder", "scripts", "compare.py")
+    text = "time (s),top/vin\n0.000000e+00,1.80000e+00\n1.000000e-09,1.60000e+00\n2.000000e-09,1.51200e+00\n"
+    outs = {}
+    for name, raw in (("u8", text.encode("utf-8")), ("u8bom", text.encode("utf-8-sig")), ("u16", text.encode("utf-16"))):
+        with open(os.path.join(TMP, name + ".csv"), "wb") as f:
+            f.write(raw)
+        outs[name] = run(cmp_py, [os.path.join(TMP, name + ".csv"), os.path.join(TMP, "actual.jsonl")], TMP)
+    off = "time (s),top/vin\n" + "".join("%.15e,1.0e+00\n" % (0.4e-9 * k) for k in range(1, 6))
+    with open(os.path.join(TMP, "off.csv"), "w", newline="\n") as f:
+        f.write(off)
+    outs["off"] = run(cmp_py, [os.path.join(TMP, "off.csv"), os.path.join(TMP, "actual.jsonl")], TMP)
+    case("guide CSV rules: UTF-8 with or without BOM is read (exit 1), UTF-16 is exit 2 and says UTF-8, a time grid of its own is not compared (exit 2)",
+         outs["u8"][0] == 1 and outs["u8bom"][0] == 1 and outs["u16"][0] == 2 and any("as UTF-8 text" in ln for ln in outs["u16"][1])
+         and outs["off"][0] == 2 and any(ln.startswith("not compared:") and "no reader sample time" in ln for ln in outs["off"][1]),
+         {k: v[0] for k, v in outs.items()})
+
     # 5. relative links resolve, and a #heading in a link is a heading of the file linked
     docs = ["README.md"] + [os.path.join("docs", f) for f in sorted(os.listdir(os.path.join(KIT, "docs"))) if f.endswith(".md")]
     broken, n_links = [], 0
