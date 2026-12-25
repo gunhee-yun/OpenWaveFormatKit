@@ -1,0 +1,5 @@
+OpenWaveFormatKit
+Copyright 2026 Gun Hee Yun
+
+The plugin header files and the reader specification in skills/owv-native-reader/references/
+come from OpenWaveViewer (same author, Apache-2.0).

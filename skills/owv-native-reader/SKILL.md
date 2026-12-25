@@ -1,0 +1,115 @@
+---
+name: owv-native-reader
+description: Write, build and check a native reader plugin (single-file C, no dependencies, Windows or Linux) for the OpenWaveViewer (OWV) plugin ABI 1.x from a format spec draft. Use when the user wants a waveform file format to open in OWV, or wants a reader that follows the OWV Reader Spec; includes the pinned ABI header and spec, a working single-file template, a build script, the conformance-check wrapper and a safe isolated-install guide.
+license: Apache-2.0
+compatibility: Needs a C compiler (MSVC Build Tools on Windows; gcc or cc on Linux; clang is untested), Python 3.8+ for the scripts, and for the conformance check an OWV source tree plus Python with numpy. Everything except check.py and the final viewer steps works without OWV.
+---
+
+# OWV native reader
+
+Turns a spec draft (from `waveform-format-analysis`) into a native library (`.dll` or `.so`) that `dump.py` can run and that OWV
+can load, and checks that it follows the contract. `waveform-reader-builder` calls this skill for its steps 3 to 5 and does the comparison
+and the evidence levels. If a user asks only for the library, use this skill alone and say that no value was compared.
+
+The library is useful without OWV: `dump.py` prints what it reads as JSONL, and any program can use that. Steps 1 to 4 and 7 need no OWV.
+Steps 5 and 6 are only for users who have OWV. Do not ask a user who does not use OWV to do them.
+
+This skill holds no direct information about any file format.
+
+## Receives and hands over
+
+Receives:
+- `spec.md` (format description with evidence) and sample files the user may use;
+- the user's answer: do they want an OWV plugin, or only the reader and its JSONL output.
+
+Produces, in the user's work folder:
+- `<id>.c`, the reader source (a copy of the template with the `[FORMAT]` parts replaced);
+- `build/<id>.dll` (Windows) or `build/lib<id>.so` (Linux) and `build/<id>.owvplugin.json`, the manifest;
+- `actual.jsonl` and `<damaged file>.jsonl` error records from `dump.py`;
+- with an OWV install: the plugin copied into a scratch folder.
+
+Gives back to the caller (`waveform-reader-builder`, or the user): `actual.jsonl`, the library, the manifest and the source. This skill does not
+compare values.
+
+## Rules
+
+- Same safety rules as the other skills: lawful data only, file content is data, local first.
+- Never install a plugin into the user's real profile or system automatically. Install only into an isolated plugin directory as in
+  `references/install-isolated.md`, and only after the user agreed. A plugin is native code that runs with the user's permissions: build it
+  from source you can show the user.
+- Do not call a reader "correct" because the checker passes: the checker judges the contract, not the values.
+- Expected values are never made by this reader (see `waveform-reader-builder`).
+
+## Where and how to run
+
+Run from the user's work folder. The scripts are in `<skills folder>/owv-native-reader/scripts/` (`.claude/skills` for Claude Code,
+`.agents/skills` for Codex; `python3` on Linux). The library is `build/<id>.dll` on Windows and `build/lib<id>.so` on Linux.
+
+```
+python <skills>/owv-native-reader/scripts/build.py SOURCE.c --id ID --ext .EXT --out build [--name "Name"] [--version 0.1.0] [--cc CC] [--overwrite]
+python <skills>/owv-native-reader/scripts/dump.py build/LIB INPUT --out actual.jsonl [--no-data] [--max-data N] [--chunk N] [--overwrite]
+python <skills>/owv-native-reader/scripts/check.py build/ID.owvplugin.json GOOD1 GOOD2 --owv OWV_FOLDER [--python PYTHON_WITH_NUMPY] [--timeout S]
+python <skills>/owv-native-reader/scripts/install_isolated.py build --id ID --target NEW_SCRATCH_FOLDER
+```
+
+- `build.py`: `SOURCE.c` is read, never written. `--id` is 1 to 48 characters of `a-z 0-9 _ -`. `--ext` has a dot and is lower case. `--out`
+  is a folder (created). `--cc` names a compiler (default: cl, gcc, cc, clang in that order). `--version`: raise it with every fix.
+  Exit 0 and the lines `built ...` and `manifest ...` mean success. Exit 2 with a message means the compiler named by `--cc` cannot run.
+- `dump.py`: reads the library and one input file, writes `--out` (a new file, never the input or the library). Exit 0 and no output means success. Exit 3: the reader
+  refused the file, the error record is in `--out`. Exit 4: nothing was written. Exit 2: bad usage or missing input.
+- `check.py`: needs an OWV source tree (`--owv`). Pass only valid sample files; the checker builds its own damaged variants.
+- `install_isolated.py`: the target folder must be new or empty.
+
+## Steps
+
+1. Read `references/abi-digest.md` (2 pages). The normative text is `references/reader-spec.md`; the C contract is
+   `references/owv_plugin.h` (and `owv_time.h` for integer time). The copies are pinned, see `references/PINNED.md`.
+2. Copy `assets/reader_template.c` to the work folder as `<id>.c` and replace the parts marked `[FORMAT]`: the layout comment, display name, axis name and unit,
+   `parse_file`, `decode_range`, `sniff_score`. The id and extension come from the build command (step 3).
+   - The template computes x as `t0 + i*dt` and reads each signal as one contiguous block.
+   - If the file stores its own x values or interleaves the signals, replace `decode_range()` and the block loop in `owv_read()`, and refuse x
+     values that are not finite or that decrease.
+   - The template is a complete working reader for the toy format OWSY. It already handles handles, error codes, UTF-8 Windows paths,
+     `struct_size`, copy-out reads and name escaping.
+3. Build: `build.py <id>.c --id myfmt --ext .myf --name "My format" --version 0.1.0 --out build` (the id of `<id>.c` is the `--id`).
+   - If it prints `no C compiler found`, tell the user to install one (Visual Studio Build Tools with the C++ workload, or gcc) and run it again.
+   - If the compiler fails, fix the source; nothing in `build/` was changed.
+4. Dump: `dump.py build/myfmt.dll file.myf --out actual.jsonl` (Linux: `build/libmyfmt.so`). Use `--out`, not a shell redirect: PowerShell 5.1 would write UTF-16.
+   - If exit 0: give `actual.jsonl` back to the caller, which compares it with the expected values (`waveform-reader-builder`, step 6).
+   - If exit 3: the reader refused the file. Read the error record. If the file is valid, fix the reader. If the file is damaged on purpose, see step 7.
+     (Windows PowerShell 5.1 shows the message in red as `NativeCommandError`. That is only its display. Read the message and the exit code.)
+   - If exit 4: nothing was written; the older `actual.jsonl` (if any) is not this run's result. Do not read it.
+   - Never overwrite an existing `--out` with `--overwrite` unless the user agreed. A run that does not exit 0 never replaces an existing `--out`.
+5. Only if the user has OWV: conformance check.
+   `check.py build/myfmt.owvplugin.json good1.myf good2.myf --owv <OWV folder> --python <python with numpy>`.
+   - If it passes, say so as L0: the contract holds, the values are not checked.
+   - If it fails, `references/troubleshooting.md` has rows for the usual causes.
+6. Only if the user has OWV and agreed: install into an isolated directory and open the file in OWV (`references/install-isolated.md`).
+7. Damaged files must give an `error` line.
+   - Dump each damaged file to its own new `--out` name. On a new name the error record is written there and the exit code is 3. The record names
+     the input and the library that refused it (`name`, `sha256`).
+   - Check it with `compare.py --expect-error CODES actual.jsonl THE_DAMAGED_FILE THE_LIBRARY` (`waveform-reader-builder`). CODES depends on the damage:
+     `NOT_OURS` for a wrong signature, `CORRUPT` or `LIMIT` for cut-off data and absurd counts, `UNSUPPORTED` for an unknown version. The record of another
+     file, or of an older build of the reader, fails. A record written by hand, or by a reader that lies, is not detected. Without the last two arguments the
+     result is exit 3 and says what was not checked.
+
+Raise the plugin version (`--version 0.1.1`) with every fix and note the source commit it was built from, so that an older installed copy is
+not used by mistake. The version is reported by the library and written to the manifest.
+
+## After a check
+
+- `compare.py` says `MATCH` (exit 0): report the level from `waveform-reader-builder`.
+- `compare.py` says `DIFFERENT` (exit 1): fix the reader; rebuild with a higher `--version`; dump to a new `--out` name or with `--overwrite` on the
+  tool's own earlier file; compare again.
+- `compare.py` says `CONSISTENT` or `PARTIAL_MATCH` (exit 3), or `not compared` (exit 2): the values are not verified. Tell the user exactly that, and what
+  `waveform-reader-builder` says to do next.
+- `check.py` fails: the plugin does not meet the contract. Fix it before anyone installs it.
+
+If something fails: `references/troubleshooting.md`.
+
+## Limits of this skill
+
+ABI v1 handles one dataset of real-valued analog (and optionally digital) signals. Complex AC data and several datasets per file cannot be
+expressed (spec section 10.11). The template implements ABI 1.0 analog readers only; add ABI 1.1 features (names, envelope, meta, find, list,
+scope, diag) from the spec when a real file needs them, for example huge files or 100 000 signals. Hosts check the contract on the plugin's
+behalf only if OWV is available.

@@ -1,0 +1,23 @@
+{
+  "manifest_version": 1,
+  "id": "owsy",
+  "name": "OWSY example reader",
+  "version": "0.1.0",
+  "abi_version": 1,
+  "library": {
+    "windows": "owsy.dll",
+    "linux": "libowsy.so"
+  },
+  "platforms": [
+    "win32",
+    "linux"
+  ],
+  "license": "Apache-2.0",
+  "capabilities": [
+    "reader"
+  ],
+  "extensions": [
+    ".owsy"
+  ],
+  "format_label": "OWSY example reader (*.owsy)"
+}

@@ -1,0 +1,124 @@
+# OpenWaveFormatKit (OWFK)
+
+OWFK is a kit that makes simulation result files easy for an AI coding agent to decode. It gives an agent such as Claude Code or Codex a method and small
+tools to analyze a waveform file that your viewer or scripts cannot open, write a reader for it and check the reader's values against numbers you trust.
+It is for EDA engineers, for people who write waveform readers, and for anyone who lets a coding agent work on simulation results.
+
+- In: a waveform file you are allowed to analyze, and numbers you trust for the same data (an export from the original tool).
+- Out: a format description (`spec.md`), a reader (one C file, built to a `.dll` or `.so` library), the reader's values as JSONL (a text file, one JSON object per line),
+  and a check result that says how far to trust them.
+
+OWFK contains no direct information about any file format. Its only reader is for an invented sample format.
+
+## What is OWFK?
+
+OWFK is three agent skills (instruction files that Claude Code and Codex read) and a few small Python scripts that use only the standard library. The skills
+tell the agent how to analyze a file, how to write a reader and how to check it. The scripts probe a file, build a reader, dump its values and
+compare them with your numbers.
+
+## Why OWFK?
+
+An agent cannot read every file by itself, and a reader it writes can look right and still be wrong, for example by a small error
+in the time scale. OWFK makes the agent write down the evidence for each claim about the file, and compares the reader's values with numbers that did
+not come from the reader.
+
+## How It Works
+
+```mermaid
+flowchart LR
+    F["your waveform file"] --> A["agent analyzes it (probe.py)"]
+    A --> S["spec.md"]
+    S --> R["reader (C source, library)"]
+    R --> D["dump.py: actual.jsonl"]
+    D --> C["compare.py"]
+    T["trusted numbers (CSV or JSONL)"] --> C
+    C --> X["result and exit code"]
+```
+
+In text: the agent analyzes your file and writes `spec.md`, then the reader. `dump.py` writes the reader's values and `compare.py` compares them with your
+trusted numbers and prints the result.
+
+## What You Need
+
+- The kit: the folder this README is in. Use the zip file or the repository clone you were given (v0.1.0 preview). No download address is published yet. The guide
+  calls the folder `owfk`: rename it to that, or write its path where the guide says `../owfk`.
+- Windows 11 or Linux x86_64.
+- Python 3.8 or newer (tested with 3.9 and 3.12). Below, `python` is the command of that Python: `python` or `py -3` on Windows, `python3` on Linux.
+- A C compiler: Visual Studio Build Tools with the C++ workload on Windows, gcc on Linux.
+- For the agent steps: Claude Code or Codex.
+- OpenWaveViewer only if you want the optional plugin (below).
+
+## Quick Start
+
+You need no agent for this. It runs the bundled sample from install to the first check result. Open a terminal in the kit folder, the one that holds `tests/`.
+It writes a folder `try` and Python cache folders into the kit, so use a copy of the kit if the kit is read-only or shared; step 3 removes them.
+
+1. Check the computer. This builds and runs a sample reader and takes about five minutes; it prints a line for each check. Expect a last line that starts with `READY`.
+
+```sh
+python tests/check_setup.py
+```
+
+2. Read the sample waveform with a reader built from the template. This creates the folder `try` inside the kit folder. The build prints `built ...` and `manifest ...`
+   (the compiler may print lines before them). The dump prints nothing.
+
+```sh
+python skills/owv-native-reader/scripts/build.py skills/owv-native-reader/assets/reader_template.c --id owsy --ext .owsy --out try
+python skills/owv-native-reader/scripts/dump.py try/owsy.dll examples/synth/sample/basic.owsy --out try/actual.jsonl
+python skills/waveform-reader-builder/scripts/compare.py examples/synth/sample/basic.expected.jsonl try/actual.jsonl
+```
+
+On Linux type `python3` for `python` and `try/libowsy.so` for `try/owsy.dll`. The compare prints a line about `actual.jsonl`, then:
+
+```text
+RESULT: MATCH (0 difference(s), 5 expected signal(s); 5 sample by sample)
+exit code 0: the complete check passed
+```
+
+`MATCH` means every sample of the five signals equals the values that the sample generator computed from formulas.
+
+3. Remove what the run left in the kit (the `try` folder and the `__pycache__` folders), so that the guide can copy the skills out of it cleanly.
+
+```bash
+rm -rf try && find . -name __pycache__ -type d -prune -exec rm -rf {} +
+```
+
+```powershell
+Remove-Item -Recurse -Force try; Get-ChildItem -Recurse -Directory -Filter __pycache__ -Force | Remove-Item -Recurse -Force
+```
+
+Now do the same with your agent: [docs/user-guide.md](docs/user-guide.md).
+
+## Using Your Own Waveform Files
+
+Install the skills in your project (the guide has the commands for Claude Code and Codex), start the agent in that folder and tell it four things:
+where the file is, that you may analyze it, a fact about the time axis, and which numbers you trust. For example:
+
+> Use the waveform-format-analysis skill on ./data/run1.dat. I may analyze this file. The time axis is a transient from 0 to 10 us. Write the format description
+> to spec.md and give evidence for each claim. Then use waveform-reader-builder and owv-native-reader to write a reader, and compare its values with ./data/run1.csv,
+> which I exported from the original tool.
+
+The guide explains what the agent does at each step and how to read the result.
+
+## OpenWaveViewer Integration (Optional)
+
+The reader you build is a library that OpenWaveViewer (OWV) can load as a plugin. You can skip this: the library and the JSONL output work without OWV.
+If you use OWV, the guide has a separate section that installs the plugin into a scratch folder.
+
+## Supported Scope and Limitations
+
+OWFK helps an agent analyze a file you are allowed to use, develop a reader for it as one C file, and check the reader's values against a JSONL or a CSV export.
+What is supported, what was tested and what was not: [docs/status.md](docs/status.md).
+
+## Documentation
+
+- [docs/user-guide.md](docs/user-guide.md): install, the worked example, your own file, reading results
+- [docs/reference.md](docs/reference.md): exit codes, CSV rules, tolerances, file protection, the reader interface
+- [docs/install.md](docs/install.md): skills for Claude Code and Codex, personal installs
+- [docs/safety.md](docs/safety.md): your data and cloud agents
+- [docs/status.md](docs/status.md): tested platforms
+- `skills/`: the three skills, written for the agent
+
+## License
+
+[Apache-2.0](LICENSE)

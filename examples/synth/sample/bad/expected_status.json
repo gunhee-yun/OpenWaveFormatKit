@@ -1,0 +1,47 @@
+{
+ "bad_dtype.owsy": [
+  "UNSUPPORTED",
+  "CORRUPT"
+ ],
+ "bad_magic.owsy": [
+  "NOT_OURS"
+ ],
+ "bad_utf8_name.owsy": [
+  "CORRUPT"
+ ],
+ "duplicate_names.owsy": [
+  "CORRUPT"
+ ],
+ "future_version.owsy": [
+  "UNSUPPORTED"
+ ],
+ "huge_sample_count.owsy": [
+  "CORRUPT",
+  "LIMIT"
+ ],
+ "huge_signal_count.owsy": [
+  "CORRUPT",
+  "LIMIT"
+ ],
+ "infinite_last_x.owsy": [
+  "CORRUPT"
+ ],
+ "nul_in_name.owsy": [
+  "CORRUPT"
+ ],
+ "tiny.owsy": [
+  "NOT_OURS"
+ ],
+ "trailing_bytes.owsy": [
+  "CORRUPT"
+ ],
+ "truncated_data.owsy": [
+  "CORRUPT"
+ ],
+ "truncated_header.owsy": [
+  "CORRUPT"
+ ],
+ "truncated_table.owsy": [
+  "CORRUPT"
+ ]
+}

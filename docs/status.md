@@ -1,0 +1,28 @@
+# Supported and tested
+
+## Tested
+
+| Platform | Result |
+|---|---|
+| Windows 11, Python 3.12, MSVC Build Tools 2022 | `python tests/check_setup.py --owv <OWV folder>`: all checks pass |
+| Linux x86_64 (Rocky Linux 9), Python 3.12, gcc 11 | `python3 tests/check_setup.py --owv <OWV folder>`: all checks pass (the PowerShell step is skipped) |
+| Linux x86_64, Python 3.9 | `python3 tests/check_setup.py`: all checks pass (without OWV) |
+| Claude Code 2.1.358, Codex 0.172.0 | all three skills are found when copied into the project |
+
+The viewer is OpenWaveViewer (OWV). The format is the invented sample format in `examples/synth/`.
+
+## Supported today
+
+- Analog signals with one time axis per file (real values).
+- Reader plugins for OWV, plugin interface 1.0 (the template) with 1.1 described in the specification.
+- A quick check of a reader's output against a CSV export from the original tool: it finds contradictions (`DIFFERENT`, exit 1) and otherwise says `CONSISTENT` (exit 3, not a proof: a CSV holds only some points with rounded digits). The complete check is a JSONL file of expected values for every sample (`MATCH`, exit 0).
+
+## Not tested or not supported yet
+
+- Any real file format. The kit contains no direct information about any file format; the agent develops a reader for a format you are allowed to analyze.
+- An agent session (Claude Code or Codex) that does the whole worked example of the guide. Both find the skills; no full task was run.
+- Viewers other than OWV.
+- Real EDA waveform formats: the kit was run on the sample format only.
+- AC (complex) data and several datasets in one file.
+- Large files (above 4 GiB or 10 million samples), many thousands of signals.
+- macOS, ARM, 32-bit, big-endian, clang, other Linux distributions.
