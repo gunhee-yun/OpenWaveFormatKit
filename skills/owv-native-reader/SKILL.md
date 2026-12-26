@@ -24,7 +24,7 @@ Receives:
 
 Produces, in the user's work folder:
 - `<id>.c`, the reader source (a copy of the template with the `[FORMAT]` parts replaced);
-- `build/<id>.dll` (Windows) or `build/lib<id>.so` (Linux) and `build/<id>.owvplugin.json`, the manifest;
+- `build/<id>.dll` (Windows) or `build/lib<id>.so` (Linux) and `build/<id>.owvplugin.json`, the manifest, and `build/<id>.owvplugin.zip`, the package;
 - `actual.jsonl` and `<damaged file>.jsonl` error records from `dump.py`;
 - with an OWV install: the plugin copied into a scratch folder.
 
@@ -50,6 +50,7 @@ python <skills>/owv-native-reader/scripts/build.py SOURCE.c --id ID --ext .EXT -
 python <skills>/owv-native-reader/scripts/dump.py build/LIB INPUT --out actual.jsonl [--no-data] [--max-data N] [--chunk N] [--overwrite]
 python <skills>/owv-native-reader/scripts/check.py build/ID.owvplugin.json GOOD1 GOOD2 --owv OWV_FOLDER [--python PYTHON_WITH_NUMPY] [--timeout S]
 python <skills>/owv-native-reader/scripts/install_isolated.py build --id ID --target NEW_SCRATCH_FOLDER
+python <skills>/owv-native-reader/scripts/check_package.py build/ID.owvplugin.zip
 ```
 
 - `build.py`: `SOURCE.c` is read, never written. `--id` is 1 to 48 characters of `a-z 0-9 _ -`. `--ext` has a dot and is lower case. `--out`
@@ -59,6 +60,7 @@ python <skills>/owv-native-reader/scripts/install_isolated.py build --id ID --ta
   refused the file, the error record is in `--out`. Exit 4: nothing was written. Exit 2: bad usage or missing input.
 - `check.py`: needs an OWV source tree (`--owv`). Pass only valid sample files; the checker builds its own damaged variants.
 - `install_isolated.py`: the target folder must be new or empty.
+- `check_package.py`: checks the package `build.py` wrote (layout, manifest, hashes) without OWV. Exit 0 means well formed, not safe or correct.
 
 ## Steps
 
@@ -90,6 +92,9 @@ python <skills>/owv-native-reader/scripts/install_isolated.py build --id ID --ta
    - If it passes, say so as L0: the contract holds, the values are not checked.
    - If it fails, `references/troubleshooting.md` has rows for the usual causes.
 6. Only if the user has OWV and agreed: install into an isolated directory and open the file in OWV (`references/install-isolated.md`).
+   To keep the reader, the user imports `build/<id>.owvplugin.zip` themselves (Help > About > Readers > Import package) and approves it.
+   To replace it: raise `--version`, rebuild, import again (OWV asks again). To go back: Revert to previous, Use bundled or Revoke approval.
+   Never approve or import for the user.
 7. Damaged files must give an `error` line.
    - Dump each damaged file to its own new `--out` name. On a new name the error record is written there and the exit code is 3. The record names
      the input and the library that refused it (`name`, `sha256`).

@@ -7,6 +7,10 @@ malicious library is not). So:
 - Install only a library you built yourself from source you (or the user) read, and only after the user agreed.
 - Use a **throwaway profile**, so your real `~/.openwaveviewer/plugins` is neither read nor changed.
 
+## Steps for a package
+
+`build.py` also writes `<id>.owvplugin.zip`; `check_package.py` checks it without OWV. Importing it into the user's own OWV (Help > About > Readers > Import package) is the user's action, never the agent's. OWV asks for approval, asks again after any change, and offers **Revert to previous**, **Use bundled** and **Revoke approval**. For a test run use the steps below, which leave the real profile alone.
+
 ## Steps
 
 1. Build (`scripts/build.py`); run `dump.py`/`compare.py` and, if you have OWV, `check.py` first.

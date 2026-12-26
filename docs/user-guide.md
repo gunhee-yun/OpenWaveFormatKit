@@ -273,6 +273,25 @@ python .claude/skills/owv-native-reader/scripts/install_isolated.py build --id o
 
 Tested only with OWV and the sample format. Later plugin interface versions may differ. If you have the OWV source folder, `check.py` runs OWV's conformance checker on the plugin (see the owv-native-reader skill).
 
+### Keep the reader in your own OWV
+
+`build.py` also writes `build/<id>.owvplugin.zip`: the library, the manifest and the SHA-256 of the library. You can check it without OWV:
+
+```
+python .claude/skills/owv-native-reader/scripts/check_package.py build/<id>.owvplugin.zip
+```
+
+Do this only after you read the source. The reader is native code that runs with your permissions. You need an OWV version that has **Help > About > Readers > Import package**.
+
+- **Install:** choose the `.owvplugin.zip`. OWV shows where it came from, its id, version, file types and hash, and asks you to approve it. If OWV ships a reader with the same id, you choose which one to use. The shipped file is not changed.
+- **Replace:** raise `--version`, build again and import the new package.
+- **Approve again:** any change to the library or the manifest asks again, also under the same version. The same bytes are not asked again. Cancel keeps what you had.
+- **Go back:** select the row and use **Revert to previous**, **Use bundled** or **Revoke approval**. Reload files that are already open.
+- **Check which copy read your file:** the Readers table shows the library path, version, SHA-256 and why. If a built-in or shipped reader opened the file, yours was not tested.
+- **File types that OWV reads itself:** the built-in reader stays the default. Choose yours in Settings > Readers or in the Reader box of File > Open.
+
+A library without a manifest is not loaded. To import a library that has none, write `<id>.owvplugin.json` next to it (the id the library reports and the file types it reads; see `assets/manifest.example.json`) and import that file.
+
 ## Limits
 
 Tested on Windows 11 (Python 3.12, Visual Studio Build Tools 2022) and Linux x86_64 (Python 3.9 and 3.12, gcc 11). Not run: Python 3.8, macOS, ARM, an agent session that does the whole worked example, real EDA files, complex (AC) data, several datasets in one file, CSV files over 100,000 rows. The kit holds only synthetic samples and no direct information about any file format. [status.md](status.md) lists what is supported.

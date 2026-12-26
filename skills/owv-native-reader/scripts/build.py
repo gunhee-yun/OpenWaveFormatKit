@@ -40,10 +40,12 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True
 sys.path.insert(0, HERE)  # also under python -I
+import check_package  # noqa: E402
 import owfk_safeio as safeio  # noqa: E402
 DEFAULT_INCLUDE = os.path.join(HERE, "..", "references")
 
@@ -123,6 +125,23 @@ def library_checker(mpath):
     return ours
 
 
+def my_package(path):
+    """True for a package this script wrote and nobody edited since: its manifest is stamped and lists exactly its libraries."""
+    try:
+        if os.path.islink(path):
+            return False
+        check_package.check(path)
+        with zipfile.ZipFile(path) as z, tempfile.TemporaryDirectory() as tmp:
+            names = [n for n in z.namelist() if n.endswith(".owvplugin.json")]
+            copy = os.path.join(tmp, names[0])
+            with open(copy, "wb") as f:
+                f.write(z.read(names[0]))
+            m = good_manifest(copy)
+            return bool(m) and set(z.namelist()) == {names[0], *m["library"].values()}
+    except (OSError, ValueError, zipfile.BadZipFile):
+        return False
+
+
 def main(argv=None):
     safeio.console()
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -152,6 +171,7 @@ def main(argv=None):
     lib = f"{a.id}.dll" if win else f"lib{a.id}.so"
     out_lib = os.path.abspath(os.path.join(a.out, lib))
     mpath = os.path.join(a.out, f"{a.id}.owvplugin.json")
+    zpath = os.path.join(a.out, f"{a.id}.owvplugin.zip")
     src, inc = os.path.abspath(a.source), os.path.abspath(a.include)
     if not os.path.isfile(src):
         sys.exit(f"build: source file {src} not found")
@@ -162,6 +182,7 @@ def main(argv=None):
     try:  # every refusal comes before the compiler runs and before anything is created
         safeio.check_target(out_lib, protect=[src], ours=library_checker(mpath), overwrite=a.overwrite)
         safeio.check_target(mpath, protect=[src], ours=my_manifest, overwrite=a.overwrite)
+        safeio.check_target(zpath, protect=[src], ours=my_package, overwrite=a.overwrite)
     except safeio.Refused as e:
         other = f"lib{a.id}.so" if win else f"{a.id}.dll"
         hint = ""
@@ -227,16 +248,23 @@ def main(argv=None):
                 with open(work_manifest, "w", encoding="utf-8", newline="\n") as f:
                     f.write(manifest_text(manifest))
                 safeio.stamp(work_manifest)
-                # both or neither: a failure puts the earlier library and manifest back, so they still match each other
+                work_zip = os.path.join(work, "package.zip")  # what OWV imports: the manifest and every library it lists
+                with zipfile.ZipFile(work_zip, "w", zipfile.ZIP_DEFLATED) as z:
+                    z.write(work_manifest, os.path.basename(mpath))
+                    for name in libs.values():
+                        z.write(work_lib if name == lib else os.path.join(a.out, name), name)
+                check_package.check(work_zip)
+                # all or none: a failure puts the earlier library and manifest back, so they still match each other
                 safeio.publish_all([(work_lib, out_lib, dict(protect=[src], ours=library_checker(mpath), overwrite=a.overwrite)),
-                                    (work_manifest, mpath, dict(protect=[src], ours=my_manifest, overwrite=a.overwrite))])
+                                    (work_manifest, mpath, dict(protect=[src], ours=my_manifest, overwrite=a.overwrite)),
+                                    (work_zip, zpath, dict(protect=[src], ours=my_package, overwrite=a.overwrite))])
         except safeio.Refused as e:
             sys.exit(f"build: {e}")
     finally:
         shutil.rmtree(work, ignore_errors=True)
         if os.path.exists(work):  # Windows: the old library was moved here and is still loaded by another program
             print(f"build: could not remove the work folder {work} (a program still has a file in it open); delete it when that program is closed", file=sys.stderr)
-    print(f"built {out_lib}\nmanifest {os.path.abspath(mpath)}")
+    print(f"built {out_lib}\nmanifest {os.path.abspath(mpath)}\npackage {os.path.abspath(zpath)}")
     return 0
 
 

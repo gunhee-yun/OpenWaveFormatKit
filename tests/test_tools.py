@@ -19,6 +19,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import zipfile
 
 TESTS = os.path.dirname(os.path.abspath(__file__))
 KIT = os.environ.get("OWFK_KIT") or os.path.dirname(TESTS)
@@ -126,6 +127,28 @@ def main():
             m = json.load(open(os.path.join(tmp, "newver", "myfmt.owvplugin.json")))
             return lb is not None and lib_info(lb, True) == ("myfmt", ".myf", "0.2.5") and m["version"] == "0.2.5", f"{lb and lib_info(lb, True)} {m.get('version')} {o[-200:]}"
         case("--version reaches both the library and the manifest, so an older installed copy can be told apart", version_reported)
+
+        def package():
+            out = os.path.join(tmp, "pkg")
+            lb, o = build(TEMPLATE, out, "myfmt", ".myf")
+            z, checker = os.path.join(out, "myfmt.owvplugin.zip"), os.path.join(os.path.dirname(BUILD), "check_package.py")
+            rc, c = run(checker, z)
+            lb2, o2 = build(TEMPLATE, out, "myfmt", ".myf", True, "--version", "0.2.0")  # a rebuild replaces its own package
+            rc2, c2 = run(checker, z)
+            with zipfile.ZipFile(z) as good:
+                files = {n: good.read(n) for n in good.namelist()}
+            bad = os.path.join(tmp, "bad.zip")
+            refused = []
+            for change in ({"setup.exe": b"x"}, {"../x.dll": b"x"}, {os.path.basename(lb): b"changed"}):
+                with zipfile.ZipFile(bad, "w") as w:
+                    for n, data in {**files, **change}.items():
+                        w.writestr(n, data)
+                refused.append(run(checker, bad)[0])
+            open(z, "wb").write(b"mine")
+            rc3, o3 = run(BUILD, TEMPLATE, "--id", "myfmt", "--ext", ".myf", "--out", out)
+            ok = lb and lb2 and rc == 0 and rc2 == 0 and "0.2.0" in c2 and refused == [1, 1, 1] and rc3 != 0 and open(z, "rb").read() == b"mine"
+            return bool(ok), (rc, c, rc2, c2, refused, rc3, o3[-200:])
+        case("one build writes a package that passes check_package.py; damaged ones fail; a foreign file is not replaced", package)
 
         def bad_version():
             rc, o = run(BUILD, TEMPLATE, "--id", "myfmt", "--ext", ".myf", "--out", os.path.join(tmp, "badver"), "--version", 'x"y')
