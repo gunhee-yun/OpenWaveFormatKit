@@ -40,8 +40,8 @@ trusted numbers and prints the result.
 
 ## What You Need
 
-- The kit: the folder this README is in. Use the zip file or the repository clone you were given (v0.1.0 preview). No download address is published yet. The guide
-  calls the folder `owfk`: rename it to that, or write its path where the guide says `../owfk`.
+- The kit (v0.1.0 preview): clone <https://github.com/gunhee-yun/OpenWaveFormatKit> or download it there (Code > Download ZIP). The guide calls the folder
+  `owfk`: `git clone https://github.com/gunhee-yun/OpenWaveFormatKit owfk` gives that name. Otherwise rename the folder, or write its path where the guide says `../owfk`.
 - Windows 11 or Linux x86_64.
 - Python 3.8 or newer (tested with 3.9 and 3.12). Below, `python` is the command of that Python: `python` or `py -3` on Windows, `python3` on Linux.
 - A C compiler: Visual Studio Build Tools with the C++ workload on Windows, gcc on Linux.
@@ -51,7 +51,7 @@ trusted numbers and prints the result.
 ## Quick Start
 
 You need no agent for this. It runs the bundled sample from install to the first check result. Open a terminal in the kit folder, the one that holds `tests/`.
-It writes a folder `try` and Python cache folders into the kit, so use a copy of the kit if the kit is read-only or shared; step 3 removes them.
+It writes a folder `try` with the built reader, and may leave Python cache folders, in the kit, so use a copy of the kit if the kit is read-only or shared.
 
 1. Check the computer. This builds and runs a sample reader and takes about five minutes; it prints a line for each check. Expect a last line that starts with `READY`.
 
@@ -59,7 +59,7 @@ It writes a folder `try` and Python cache folders into the kit, so use a copy of
 python tests/check_setup.py
 ```
 
-2. Read the sample waveform with a reader built from the template. This creates the folder `try` inside the kit folder. The build prints `built ...` and `manifest ...`
+2. Read the sample waveform with a reader built from the template. This creates the folder `try` inside the kit folder. The build prints `built ...`, `manifest ...` and `package ...`
    (the compiler may print lines before them). The dump prints nothing.
 
 ```sh
@@ -77,14 +77,15 @@ exit code 0: the complete check passed
 
 `MATCH` means every sample of the five signals equals the values that the sample generator computed from formulas.
 
-3. Remove what the run left in the kit (the `try` folder and the `__pycache__` folders), so that the guide can copy the skills out of it cleanly.
+3. Remove the Python cache folders (`__pycache__`), so that the guide can copy the skills out of the kit cleanly. Keep `try`: it holds the reader you built.
+   Delete it when you no longer need that reader.
 
 ```bash
-rm -rf try && find . -name __pycache__ -type d -prune -exec rm -rf {} +
+find . -name __pycache__ -type d -prune -exec rm -rf {} +
 ```
 
 ```powershell
-Remove-Item -Recurse -Force try; Get-ChildItem -Recurse -Directory -Filter __pycache__ -Force | Remove-Item -Recurse -Force
+Get-ChildItem -Recurse -Directory -Filter __pycache__ -Force | Remove-Item -Recurse -Force
 ```
 
 Now do the same with your agent: [docs/user-guide.md](docs/user-guide.md).
@@ -103,7 +104,14 @@ The guide explains what the agent does at each step and how to read the result.
 ## OpenWaveViewer Integration (Optional)
 
 The reader you build is a library that OpenWaveViewer (OWV) can load as a plugin. You can skip this: the library and the JSONL output work without OWV.
-If you use OWV, the guide has a separate section that installs the plugin into a scratch folder.
+If you use OWV, read the source of the reader first: it is native code that runs with your permissions. Then install it:
+
+1. In OWV choose Settings > Reader Manager > Import package and pick `<id>.owvplugin.zip`, which `build.py` writes next to the library (the Quick Start
+   made `try/owsy.owvplugin.zip`). The manifest `<id>.owvplugin.json` next to the library also works.
+2. OWV asks you to approve the reader. Approve it.
+
+The reader stays installed after a restart. Revoke approval in the Reader Manager removes it. Details, and a scratch-folder install for developers:
+[the guide](docs/user-guide.md#openwaveviewer-plugin-optional).
 
 ## Supported Scope and Limitations
 

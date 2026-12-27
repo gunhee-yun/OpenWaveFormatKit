@@ -91,7 +91,7 @@ BASIC = [
     ("top/core.0/vout", "V", 0, lambda i, r: float("nan") if 100 <= i < 103 else 0.01 * i + (r.random() - 0.5) * 0.001),
     ("top/iload", "A", 1, lambda i, r: 1e-3 * (i % 7)),
     ("clk", "", 0, lambda i, r: 1.0 if (i // 5) % 2 else 0.0),
-    ("top/온도", "µA", 0, lambda i, r: 1e-6 * (i % 11)),  # non-ASCII name and unit
+    ("top/온도", "µA", 0, lambda i, r: 1.0 * (i % 11)),  # non-ASCII name and unit
 ]
 EMPTY = [("a/b", "V", 0, None), ("c", "", 1, None)]
 

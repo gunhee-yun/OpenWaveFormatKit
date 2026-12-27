@@ -1,6 +1,6 @@
 ---
 name: owv-native-reader
-description: Write, build and check a native reader plugin (single-file C, no dependencies, Windows or Linux) for the OpenWaveViewer (OWV) plugin ABI 1.x from a format spec draft. Use when the user wants a waveform file format to open in OWV, or wants a reader that follows the OWV Reader Spec; includes the pinned ABI header and spec, a working single-file template, a build script, the conformance-check wrapper and a safe isolated-install guide.
+description: Write, build and check a native reader plugin (single-file C, no dependencies, Windows or Linux) for the OpenWaveViewer (OWV) plugin ABI 1.x from a format spec draft. Use when the user wants a waveform file format to open in OWV, or wants a reader that follows the OWV Reader Spec; includes the pinned ABI header and spec, a working single-file template, a build script, the conformance-check wrapper and an install guide (import into OWV, or an isolated folder).
 license: Apache-2.0
 compatibility: Needs a C compiler (MSVC Build Tools on Windows; gcc or cc on Linux; clang is untested), Python 3.8+ for the scripts, and for the conformance check an OWV source tree plus Python with numpy. Everything except check.py and the final viewer steps works without OWV.
 ---
@@ -55,7 +55,7 @@ python <skills>/owv-native-reader/scripts/check_package.py build/ID.owvplugin.zi
 
 - `build.py`: `SOURCE.c` is read, never written. `--id` is 1 to 48 characters of `a-z 0-9 _ -`. `--ext` has a dot and is lower case. `--out`
   is a folder (created). `--cc` names a compiler (default: cl, gcc, cc, clang in that order). `--version`: raise it with every fix.
-  Exit 0 and the lines `built ...` and `manifest ...` mean success. Exit 2 with a message means the compiler named by `--cc` cannot run.
+  Exit 0 and the lines `built ...`, `manifest ...` and `package ...` mean success. Exit 2 with a message means the compiler named by `--cc` cannot run.
 - `dump.py`: reads the library and one input file, writes `--out` (a new file, never the input or the library). Exit 0 and no output means success. Exit 3: the reader
   refused the file, the error record is in `--out`. Exit 4: nothing was written. Exit 2: bad usage or missing input.
 - `check.py`: needs an OWV source tree (`--owv`). Pass only valid sample files; the checker builds its own damaged variants.
@@ -91,10 +91,11 @@ python <skills>/owv-native-reader/scripts/check_package.py build/ID.owvplugin.zi
    `check.py build/myfmt.owvplugin.json good1.myf good2.myf --owv <OWV folder> --python <python with numpy>`.
    - If it passes, say so as L0: the contract holds, the values are not checked.
    - If it fails, `references/troubleshooting.md` has rows for the usual causes.
-6. Only if the user has OWV and agreed: install into an isolated directory and open the file in OWV (`references/install-isolated.md`).
-   To keep the reader, the user imports `build/<id>.owvplugin.zip` themselves (Help > About > Readers > Import package) and approves it.
-   To replace it: raise `--version`, rebuild, import again (OWV asks again). To go back: Revert to previous, Use bundled or Revoke approval.
+6. Only if the user has OWV: the user installs the reader themselves. After reading the source, they choose Settings > Reader Manager > Import package,
+   pick `build/<id>.owvplugin.zip` (or the manifest next to the library) and approve it. It stays installed after a restart. To replace it: raise
+   `--version`, rebuild, import again (OWV asks again). To remove it: Revoke approval. To go back: Revert to previous or Use bundled.
    Never approve or import for the user.
+   Developer option, if the user agreed: install into an isolated directory and open the file in OWV (`references/install-isolated.md`).
 7. Damaged files must give an `error` line.
    - Dump each damaged file to its own new `--out` name. On a new name the error record is written there and the exit code is 3. The record names
      the input and the library that refused it (`name`, `sha256`).

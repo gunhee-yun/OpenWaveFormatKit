@@ -4,7 +4,7 @@ Rules, tolerances, troubleshooting and the reader interface are in [reference.md
 
 ## Before you start
 
-OWFK is a kit that makes simulation result files easy for an AI coding agent to decode. You need a waveform file you are allowed to analyze, numbers you trust for the same data (an export from the original tool, as a CSV or a JSONL), and the kit folder, called `owfk` here. Run the README Quick Start first: it checks your computer and shows a first `MATCH` without an agent. In this guide `python` is your Python 3.8 or newer: `py -3` on Windows if `python` is not found, `python3` on Linux.
+OWFK is a kit that makes simulation result files easy for an AI coding agent to decode. You need a waveform file you are allowed to analyze, numbers you trust for the same data (an export from the original tool, as a CSV or a JSONL), and the kit folder, called `owfk` here (clone or download <https://github.com/gunhee-yun/OpenWaveFormatKit>). Run the README Quick Start first: it checks your computer and shows a first `MATCH` without an agent. In this guide `python` is your Python 3.8 or newer: `py -3` on Windows if `python` is not found, `python3` on Linux.
 
 You get a reader: a library (`.dll` or `.so`) and `dump.py`, which writes the reader's values as JSONL, a text file that any program can read. The same library can be an OpenWaveViewer (OWV) plugin. That is optional and has the last section.
 
@@ -96,20 +96,21 @@ Expect these first lines. Many more lines follow (a hex dump and strings); only 
 file      basic.owsy  (7302 bytes)
 window    offset 0, read 7302
 magic     4f5753590100000005000000c8000000  'OWSY............'
-guess     binary  (NUL bytes 1718, printable 29%)
+guess     binary  (NUL bytes 2822, printable 26%)
 ```
 
-Build. Run in `owsy-demo`. It reads the template and writes `build/owsy.dll` (Windows) or `build/libowsy.so` (Linux) and `build/owsy.owvplugin.json`. The agent first copies the template to `owsy.c`. For the sample you can build the template as it is.
+Build. Run in `owsy-demo`. It reads the template and writes `build/owsy.dll` (Windows) or `build/libowsy.so` (Linux), `build/owsy.owvplugin.json` and `build/owsy.owvplugin.zip`. The agent first copies the template to `owsy.c`. For the sample you can build the template as it is.
 
 ```sh
 python .claude/skills/owv-native-reader/scripts/build.py .claude/skills/owv-native-reader/assets/reader_template.c --id owsy --ext .owsy --out build
 ```
 
-Expect these two last lines. The compiler may print lines of its own before them. The paths are shortened:
+Expect these three last lines. The compiler may print lines of its own before them. The paths are shortened:
 
 ```text
 built ...\build\owsy.dll
 manifest ...\build\owsy.owvplugin.json
+package ...\build\owsy.owvplugin.zip
 ```
 
 Dump. Run in `owsy-demo`. It reads `basic.owsy` and the library, and writes `actual.jsonl`. It prints nothing and exits 0. On Linux the library is `build/libowsy.so`.
@@ -127,7 +128,7 @@ python .claude/skills/waveform-reader-builder/scripts/compare.py basic.expected.
 Expect `MATCH` and exit 0. The first line (size and time of the file) differs on your computer; the size depends on the folder path:
 
 ```text
-actual: actual.jsonl (30413 bytes, 6 lines, last written 2026-12-25 20:10:56, 33 s ago)
+actual: actual.jsonl (29475 bytes, 6 lines, last written 2026-12-25 20:10:56, 33 s ago)
 RESULT: MATCH (0 difference(s), 5 expected signal(s); 5 sample by sample)
 exit code 0: the complete check passed
 ```
@@ -260,7 +261,31 @@ Raise the plugin version (`--version`) with every fix of the reader, so that an 
 
 ## OpenWaveViewer plugin (optional)
 
-Skip this section if you do not use OWV. The library from the sample is already an OWV plugin. The kit installs it only into a scratch folder, never into your real profile, because a plugin is native code that runs with your permissions. Putting a plugin into your real OWV profile is your decision, after you have read its source.
+Skip this section if you do not use OWV, a separate program that the kit does not contain. The library from the sample is already an OWV plugin. A plugin is native code that runs with your permissions, so installing it is your decision, after you have read its source. The kit's tools never install into your real profile.
+
+### Install the reader into OWV
+
+`build.py` also writes `build/<id>.owvplugin.zip`: the library, the manifest and the SHA-256 of the library. You can check it without OWV:
+
+```
+python .claude/skills/owv-native-reader/scripts/check_package.py build/<id>.owvplugin.zip
+```
+
+You need an OWV version that has **Settings > Reader Manager > Import package**.
+
+- **Install:** choose **Settings > Reader Manager > Import package** and pick the `.owvplugin.zip`. OWV shows where it came from, its id, version, file types and hash, and asks you to approve it. If OWV ships a reader with the same id, you choose which one to use. The shipped file is not changed.
+- **Stays installed:** the reader is still there after OWV restarts.
+- **Replace:** raise `--version`, build again and import the new package.
+- **Approve again:** any change to the library or the manifest asks again, also under the same version. The same bytes are not asked again. Cancel keeps what you had.
+- **Remove or go back:** select the row in the Reader Manager. **Revoke approval** removes the reader; **Revert to previous** and **Use bundled** go back to another copy. Reload files that are already open.
+- **Check which copy read your file:** the Readers table shows the library path, version, SHA-256 and why. If a built-in or shipped reader opened the file, yours was not tested.
+- **File types that OWV reads itself:** the built-in reader stays the default. Choose yours in Settings > Readers or in the Reader box of File > Open.
+
+A library without a manifest is not loaded. To import a library that has none, write `<id>.owvplugin.json` next to it (the id the library reports and the file types it reads; see `assets/manifest.example.json`) and import that file.
+
+### Try it in a scratch folder (for developers)
+
+This installs the plugin into a throwaway folder and leaves your own OWV profile alone.
 
 1. Install into a new folder. Run in `owsy-demo`. It reads `build/` and writes `try-owv/`, which must be new or empty:
 
@@ -269,28 +294,9 @@ python .claude/skills/owv-native-reader/scripts/install_isolated.py build --id o
 ```
 
 2. The script copies the library to `try-owv/plugins/owsy/`, loads it from there and prints `verified: the library loaded is ...` with its SHA-256. Then it prints the environment variables to set. Set them in a new terminal window.
-3. OWV is a separate program that the kit does not contain; get it where you got the kit. In that same window go to your OWV folder and start OWV with the Python that has OWV's requirements installed, and open the sample file: `python -m openwaveviewer <full path of owsy-demo>/basic.owsy`. You should see five signals on a time axis from 0 to 199 ns. Delete `try-owv` when you are done.
+3. In that same window go to your OWV folder and start OWV with the Python that has OWV's requirements installed, and open the sample file: `python -m openwaveviewer <full path of owsy-demo>/basic.owsy`. You should see five signals on a time axis from 0 to 199 ns. Delete `try-owv` when you are done.
 
 Tested only with OWV and the sample format. Later plugin interface versions may differ. If you have the OWV source folder, `check.py` runs OWV's conformance checker on the plugin (see the owv-native-reader skill).
-
-### Keep the reader in your own OWV
-
-`build.py` also writes `build/<id>.owvplugin.zip`: the library, the manifest and the SHA-256 of the library. You can check it without OWV:
-
-```
-python .claude/skills/owv-native-reader/scripts/check_package.py build/<id>.owvplugin.zip
-```
-
-Do this only after you read the source. The reader is native code that runs with your permissions. You need an OWV version that has **Help > About > Readers > Import package**.
-
-- **Install:** choose the `.owvplugin.zip`. OWV shows where it came from, its id, version, file types and hash, and asks you to approve it. If OWV ships a reader with the same id, you choose which one to use. The shipped file is not changed.
-- **Replace:** raise `--version`, build again and import the new package.
-- **Approve again:** any change to the library or the manifest asks again, also under the same version. The same bytes are not asked again. Cancel keeps what you had.
-- **Go back:** select the row and use **Revert to previous**, **Use bundled** or **Revoke approval**. Reload files that are already open.
-- **Check which copy read your file:** the Readers table shows the library path, version, SHA-256 and why. If a built-in or shipped reader opened the file, yours was not tested.
-- **File types that OWV reads itself:** the built-in reader stays the default. Choose yours in Settings > Readers or in the Reader box of File > Open.
-
-A library without a manifest is not loaded. To import a library that has none, write `<id>.owvplugin.json` next to it (the id the library reports and the file types it reads; see `assets/manifest.example.json`) and import that file.
 
 ## Limits
 

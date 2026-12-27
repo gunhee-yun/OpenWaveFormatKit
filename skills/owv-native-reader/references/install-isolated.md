@@ -1,17 +1,19 @@
-# Install into an isolated OWV plugin directory
+# Install an OWV plugin
 
 A plugin is native code that runs with your user rights (OWV runs it in a helper process: a crash is contained, a
 malicious library is not). So:
 
 - Nothing in this kit installs a plugin automatically, and nothing writes to your real profile.
 - Install only a library you built yourself from source you (or the user) read, and only after the user agreed.
-- Use a **throwaway profile**, so your real `~/.openwaveviewer/plugins` is neither read nor changed.
+- For a test run use a **throwaway profile** (the developer option below), so your real `~/.openwaveviewer/plugins` is neither read nor changed.
 
-## Steps for a package
+## Normal install: import into OWV
 
-`build.py` also writes `<id>.owvplugin.zip`; `check_package.py` checks it without OWV. Importing it into the user's own OWV (Help > About > Readers > Import package) is the user's action, never the agent's. OWV asks for approval, asks again after any change, and offers **Revert to previous**, **Use bundled** and **Revoke approval**. For a test run use the steps below, which leave the real profile alone.
+This is the user's own action, never the agent's. In OWV: Settings > Reader Manager > Import package, pick `<id>.owvplugin.zip` (`build.py` writes it; `check_package.py` checks it without OWV) or the manifest `<id>.owvplugin.json` next to the library, then approve. The reader stays installed after a restart. **Revoke approval** removes it. OWV asks again after any change.
 
-## Steps
+## Developer option: isolated install
+
+For a test run that leaves the real profile alone:
 
 1. Build (`scripts/build.py`); run `dump.py`/`compare.py` and, if you have OWV, `check.py` first.
 2. `python scripts/install_isolated.py build/ --id myfmt --target <scratch folder>`
