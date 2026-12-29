@@ -175,7 +175,7 @@ def main():
         ps = (f"& '{sys.executable}' '{DUMP}' '{lib[0]}' '{os.path.join(SAMPLE, 'basic.owsy')}' --out '{pact}'; "
               f"if ($LASTEXITCODE -ne 0) {{ exit 10 }}; & '{sys.executable}' '{COMPARE}' '{os.path.join(SAMPLE, 'basic.expected.jsonl')}' '{pact}'; exit $LASTEXITCODE")
         r = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", ps], capture_output=True, text=True,
-                           encoding="utf-8", errors="replace")
+                           encoding="utf-8", errors="replace", env=powershell_env(tmp))
         check("The dump and compare steps work when typed in Windows PowerShell", r.returncode == 0 and "RESULT: MATCH" in r.stdout, r.stdout + r.stderr)
     else:
         skip("The dump and compare steps in Windows PowerShell", "Windows only")
@@ -237,6 +237,15 @@ def owv_part(a, tmp, lib, manifest, out_dir, want, plugin_msgs):
         if rc != 3 or not refused_cleanly(msg, plugin_msgs.get(n, "")):
             bad_ones.append(f"{n}: rc={rc} {msg[:150]}")
     check(f"OWV refuses all {len(want)} damaged sample files with the reader's own message (no crash)", not bad_ones, "\n".join(bad_ones))
+
+
+def powershell_env(tmp):
+    """PowerShell makes folders such as AppData\\Roaming in the home it is given: give it one that goes with this run."""
+    home = os.path.join(tmp, "powershell-home")
+    local, roaming = os.path.join(home, "AppData", "Local"), os.path.join(home, "AppData", "Roaming")
+    os.makedirs(local, exist_ok=True)
+    os.makedirs(roaming, exist_ok=True)
+    return dict(os.environ, HOME=home, USERPROFILE=home, APPDATA=roaming, LOCALAPPDATA=local)
 
 
 def throwaway_env(owv, home, **more):

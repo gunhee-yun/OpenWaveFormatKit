@@ -104,6 +104,14 @@ def main():
                 os.environ[k] = v
     case("after all refusals the stand-in home is unchanged", snapshot(real) == before, sorted(set(snapshot(real).items()) ^ set(before.items())))
 
+    spec = importlib.util.spec_from_file_location("check_setup", os.path.join(TESTS, "check_setup.py"))
+    setup = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(setup)
+    own = os.path.join(tmp, "setup-run")
+    env = setup.powershell_env(own) if hasattr(setup, "powershell_env") else {}
+    case("check_setup.py gives PowerShell a home inside its own temporary folder (PowerShell makes AppData folders in the home it is given)",
+         all(env.get(k, "").startswith(own + os.sep) for k in ("HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA")), env and {k: env.get(k) for k in ("HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA")})
+
     owv = os.environ.get("OWFK_OWV")
     if not owv:
         print("SKIP the full check with a stand-in home (set OWFK_OWV to an OWV folder)")
