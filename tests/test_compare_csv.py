@@ -347,7 +347,8 @@ def _():
     return cmp("time,a\\.b\n0.000,1.000\n1.000,1.000\n", stream(_NAMES, axis_unit=""))
 
 
-@case("--map with the escaped name of the other signal is that signal", 1, ('FAIL #0 a.b',))
+# "a.b" is the escaped name of a/b and also the plain name of the signal called "a.b": typed, it does not say which one is meant
+@case("--map with a name that is one signal's escaped name and another's plain name is refused", 2, ('fits 2 signals: #0 a.b, #1 a\\.b', '--map', '#<index>'), ('CONSISTENT', 'FAIL'))
 def _():
     return cmp("time,a.b\n0.000,1.000\n1.000,1.000\n", stream(_NAMES, axis_unit=""), "--map", "a.b=a.b")
 

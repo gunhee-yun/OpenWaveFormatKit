@@ -9,7 +9,7 @@ LIBRARY is the built .dll/.so. The script calls the plugin's C functions directl
 functions); it does not need OWV. It reads the file only through the plugin. Analog signals only: this
 script does not read capability bits, so a digital signal ends the dump with an "error" line from the plugin.
 
---signal (the escaped name as compare.py prints it, a.b.c, a/b/c or #index; repeatable; a name that fits two signals is exit 2,
+--signal (the escaped name as compare.py prints it, a.b.c, a/b/c or #index; repeatable; a name that fits two signals in any of these forms is exit 2,
 with the list to choose from), --x-from and --x-to print a VIEW: only those signals and that x range
 (both ends included), found by binary search on x, at most --max-data points each. A view is not a dump: compare.py
 refuses it. A view, and --stats on a full dump, also print on stderr the time taken by open, the signal list and the
@@ -110,9 +110,9 @@ def esc_name(parts):
 
 def signals_named(target, sigs, by_index=True):
     """The signals (dicts with "i" and "name", a list of components) that `target` fits. More than one is ambiguous: never take the first.
-    The exact escaped name wins; else the plain a.b.c and a/b/c forms. "#3" is the index, and both the signal called "#3" and
-    signal 3 when there are two such. compare.py and dump.py hold the same text of esc_name() and this function."""
-    hit = [s for s in sigs if target == esc_name(s["name"])] or [s for s in sigs if target in (".".join(s["name"]), "/".join(s["name"]))]
+    Every form counts and none goes first: the escaped name, the plain a.b.c and a/b/c. "#3" is the index, and both the signal called
+    "#3" and signal 3 when there are two such. compare.py and dump.py hold the same text of esc_name() and this function."""
+    hit = [s for s in sigs if target in (esc_name(s["name"]), ".".join(s["name"]), "/".join(s["name"]))]
     if by_index and re.match(r"^#\d{1,9}$", target):
         hit += [s for s in sigs if s["i"] == int(target[1:]) and s not in hit]
     return hit
@@ -371,7 +371,7 @@ def run(a):
                     return EXIT_USAGE
                 if len(hit) > 1:
                     print(f"dump: --signal {target!r} fits {len(hit)} signals: {', '.join('#%d %s' % (s['i'], esc_name(s['name'])) for s in hit)}; "
-                          "give one of these names, or its #index", file=sys.stderr)
+                          "give its #index, or a spelling of the name that fits it alone", file=sys.stderr)
                     return EXIT_USAGE
                 chosen.add(hit[0]["i"])
         out(head)

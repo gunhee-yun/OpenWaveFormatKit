@@ -65,7 +65,7 @@ FRACTION of the CSV value (0.01 = 1 %); 1 or more is refused unless --allow-wide
 the whole range of a column's values (of the time axis). --abs-tol and --time-tol are in the CSV's unit (the reader's unit unless --x-scale/--y-scale
 say otherwise); --abs-tol and --rel-tol do not apply to time. As soon as one is given the RESULT line states it and the allowance at a typical value.
 The first line printed names the reader file, its size and when it was last written (a failed dump.py leaves an old file behind).
---signals A,B limits the comparison to those columns (a column header, a signal path or #index; a name that fits more than one column is an
+--signals A,B limits the comparison to those columns (a column header, a signal path or #index; a name that fits more than one column or signal is an
 error; the result line says how many were left out).
 INVALID (exit 2): a non-numeric cell, a value that is not finite after --x-scale/--y-scale, no column compared at all, reader data that is missing
 or cut short (use dump.py without --no-data), a --time-tol, --abs-tol or --rel-tol as wide as the whole range. A difference (exit 1) is a CSV
@@ -624,9 +624,9 @@ def esc_name(parts):
 
 def signals_named(target, sigs, by_index=True):
     """The signals (dicts with "i" and "name", a list of components) that `target` fits. More than one is ambiguous: never take the first.
-    The exact escaped name wins; else the plain a.b.c and a/b/c forms. "#3" is the index, and both the signal called "#3" and
-    signal 3 when there are two such. compare.py and dump.py hold the same text of esc_name() and this function."""
-    hit = [s for s in sigs if target == esc_name(s["name"])] or [s for s in sigs if target in (".".join(s["name"]), "/".join(s["name"]))]
+    Every form counts and none goes first: the escaped name, the plain a.b.c and a/b/c. "#3" is the index, and both the signal called
+    "#3" and signal 3 when there are two such. compare.py and dump.py hold the same text of esc_name() and this function."""
+    hit = [s for s in sigs if target in (esc_name(s["name"]), ".".join(s["name"]), "/".join(s["name"]))]
     if by_index and re.match(r"^#\d{1,9}$", target):
         hit += [s for s in sigs if s["i"] == int(target[1:]) and s not in hit]
     return hit

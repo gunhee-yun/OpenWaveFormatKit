@@ -130,10 +130,38 @@ def main():
     rc, out, err = pick("a.b.c")
     case("a plain name that fits two signals is exit 2 and lists their escaped names and indexes", rc == 2 and out == ""
          and "#0 a\\.b.c" in err and "#1 a.b\\.c" in err, (rc, out, err))
-    got = [pick(n)[:2] for n in ("a\\.b.c", "a.b\\.c", "a.b/c", "d.e", "d\\.e", "d/e", "#3")]
-    case("the escaped name wins over a looser form, and a/b/c and #index work", got == [(0, [0]), (0, [1]), (0, [0]), (0, [2]), (0, [3]), (0, [2]), (0, [3])], got)
+    got = [pick(n)[:2] for n in ("a\\.b.c", "a.b\\.c", "a.b/c", "d\\.e", "d/e", "#3")]
+    case("an escaped name, a/b/c and #index that fit one signal work", got == [(0, [0]), (0, [1]), (0, [0]), (0, [3]), (0, [2]), (0, [3])], got)
+    # "d.e" is the escaped name of d/e and also the plain name of the signal called "d.e": typed, it does not say which one is meant
+    rc, out, err = pick("d.e")
+    case("an escaped name that is also another signal's plain name is exit 2 and lists both", rc == 2 and "#2 d.e" in err and "#3 d\\.e" in err, (rc, out, err))
     rc, out, err = run(DUMP, lib, p, "--signal", "#0", "--out", os.path.join(tmp, "amb.jsonl"))
     case("a signal called #0 next to index 0 is ambiguous, and nothing is written", rc == 2 and "#4 #0" in err and not os.path.exists(os.path.join(tmp, "amb.jsonl")), (rc, err))
+
+    # a typed name that one signal has as its escaped name and another as a plain name, on every option that takes a name
+    p = write(os.path.join(tmp, "two.owsy"), owsy(["top/core.0/vout", "top/core/0/vout"]))  # #0 and #1
+    both = ("#0 top.core\\.0.vout", "#1 top.core.0.vout")
+    act2 = os.path.join(tmp, "two.jsonl")
+    run(DUMP, lib, p, "--out", act2)
+    before = open(act2, "rb").read()
+    rc, out, err = run(DUMP, lib, p, "--signal", "top.core.0.vout", "--out", act2)
+    case("--signal with a name that fits two signals is exit 2 and leaves the earlier dump as it was", rc == 2 and all(b in err for b in both)
+         and open(act2, "rb").read() == before, (rc, err, len(before), os.path.getsize(act2)))
+
+    def one(name):
+        rc, out, err = run(DUMP, lib, p, "--signal", name)
+        return [r["i"] for r in jsonl(out)[1:]] if rc == 0 else err
+
+    got = [one(n) for n in ("top/core.0/vout", "top/core/0/vout", "top.core\\.0.vout", "#0", "#1")]
+    case("each of the two signals can still be named", got == [[0], [1], [0], [0], [1]], got)
+    act2 = os.path.join(tmp, "two-full.jsonl")  # compare.py takes full dumps only
+    run(DUMP, lib, p, "--out", act2)
+    csv = write(os.path.join(tmp, "two.csv"), b"time,q\n0.0,0.5\n1.0,1.5\n")
+    rc, out, err = run(COMPARE, csv, act2, "--map", "q=top.core.0.vout")
+    case("--map with a name that fits two signals is exit 2 and lists them", rc == 2 and all(b in out + err for b in both), (rc, out, err))
+    csv = write(os.path.join(tmp, "both.csv"), b"time,top/core.0/vout,top/core/0/vout\n0.0,0.5,0.5\n1.0,1.5,1.5\n")
+    rc, out, err = run(COMPARE, csv, act2, "--signals", "top.core.0.vout")
+    case("--signals with a name that fits two signals is exit 2 and lists them", rc == 2 and all(b in out + err for b in both), (rc, out, err))
 
     # variants
     vdir = os.path.join(tmp, "variants")

@@ -88,7 +88,7 @@ The result line says `no CSV point contradicts the reader`, how many CSV points 
 
 A column without a signal (or with two) is left out and printed as `not compared`; when no column is compared at all the run is exit 2. An x that is no reader sample time (outside the signal's range included) is not compared, never a difference; a non-numeric cell in a compared column and an actual stream without
 full data are exit 2. `--signals a,b` limits the check (a column name, a signal path or `#index`; a name that
-fits two columns is an error).
+fits two columns, or two signals, is an error).
 
 Result words and exit codes, one table for every mode (the last line of every run says `exit code N`):
 
