@@ -53,5 +53,5 @@ trap 'exit 130' INT TERM HUP
     -I"$here/../references" "$src" -o "$work/lib$id.so" -lm || { echo "build.sh: compiler failed; nothing in $out was changed" >&2; exit 1; }
 mv -f "$work/lib$id.so" "$target"
 rm -f "$mark"
-if command -v sha256sum >/dev/null 2>&1; then echo "owfk-build.sh 1 $(sha256sum "$target" | cut -d' ' -f1) $tabs" > "$mark"; fi
+if command -v sha256sum >/dev/null 2>&1; then echo "owfk-build.sh 1 $(sha256sum "$target" | cut -d' ' -f1) $tabs" > "$mark" || echo "build.sh: could not write $mark; the next build here needs OWFK_OVERWRITE=1" >&2; fi
 echo "built $target (write $id.owvplugin.json by hand or with build.py)"

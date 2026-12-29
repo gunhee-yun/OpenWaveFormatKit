@@ -219,6 +219,22 @@ def main():
     rc2, out2, err2 = run(DUMP, lib, BASIC, "--x-from", "nan")
     case("a negative --flips and a nan range end are refused", (rc, rc2) == (2, 2) and not os.path.exists(os.path.join(tmp, "neg")) and not out2, (rc, rc2, err, err2))
 
+    # a run that fails leaves nothing behind
+    half = os.path.join(tmp, "half.owpk")
+    write(half + ".csv", b"mine")
+    rc, out, err = run(gen, half)
+    case("gen_packed.py that cannot write the CSV removes the file it had written and keeps yours", rc == 2 and not os.path.exists(half)
+         and open(half + ".csv", "rb").read() == b"mine", (rc, err))
+    if os.name != "nt":
+        limit = ("import resource, runpy, signal, sys; signal.signal(signal.SIGXFSZ, signal.SIG_IGN); "
+                 "resource.setrlimit(resource.RLIMIT_FSIZE, (4000, 4000)); sys.argv = sys.argv[1:]; runpy.run_path(sys.argv[0], run_name='__main__')")
+        full = os.path.join(tmp, "full")
+        rc, out, err = run("-c", limit, VARIANTS, BASIC, full)
+        case("variants.py that fails part way leaves neither copies nor the folder it made", rc == 2 and not os.path.exists(full), (rc, err))
+        os.mkdir(full)
+        rc, out, err = run("-c", limit, VARIANTS, BASIC, full)
+        case("variants.py that fails part way in your empty folder leaves it empty", rc == 2 and os.listdir(full) == [], (rc, err))
+
     print(f"\n{sum(results)}/{len(results)} passed")
     return 0 if all(results) else 1
 

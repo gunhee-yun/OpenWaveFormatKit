@@ -10,6 +10,7 @@ It writes OUT.owpk and OUT.owpk.csv, the values computed from the formula. Read 
 analysis skill on the files: the point of the exercise is to find the layout from the bytes.
 """
 import argparse
+import os
 import struct
 import sys
 import zlib
@@ -65,13 +66,20 @@ def main(argv=None):
         print("gen_packed: --value -2048..2047", file=sys.stderr)
         return 2
     data, csv = build(a.points, a.signals, a.value, a.compress, a.long_name, a.unfinished)
+    made, done = [], False
     try:
         for path, content in ((a.out, data), (a.out + ".csv", csv.encode())):
             with open(path, "xb") as f:  # never replaces a file
+                made.append(path)
                 f.write(content)
+        done = True
     except OSError as e:
         print(f"gen_packed: {e}", file=sys.stderr)
         return 2
+    finally:
+        if not done:  # half a result is not left behind
+            for path in made:
+                os.remove(path)
     return 0
 
 

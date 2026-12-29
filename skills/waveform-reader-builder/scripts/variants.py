@@ -30,6 +30,7 @@ def main(argv=None):
     if a.flips < 0:
         print("variants: --flips is 0 or more", file=sys.stderr)
         return 2
+    made, new_dir, done = [], False, False
     try:
         with open(a.file, "rb") as f:
             size = os.fstat(f.fileno()).st_size
@@ -46,18 +47,18 @@ def main(argv=None):
                 print(f"variants: the copies would take about {total} bytes, more than --max-total {a.max_total}; use a smaller file or fewer --flips", file=sys.stderr)
                 return 2
             data = f.read()
+        new_dir = not os.path.lexists(a.outdir)
         os.makedirs(a.outdir, exist_ok=True)
         if os.listdir(a.outdir):
             print(f"variants: {a.outdir} is not empty", file=sys.stderr)
             return 2
         ext = os.path.splitext(a.file)[1]
-        count = 0
 
         def put(name, content):
-            nonlocal count
-            with open(os.path.join(a.outdir, name + ext), "xb") as out:
+            path = os.path.join(a.outdir, name + ext)
+            with open(path, "xb") as out:
+                made.append(path)
                 out.write(content)
-            count += 1
 
         def inverted(off, mask):
             b = bytearray(data)
@@ -75,10 +76,17 @@ def main(argv=None):
         places = rng.sample(range(8 * len(data)), min(a.flips, 8 * len(data)))
         for p in sorted(places):
             put(f"flip-{p // 8}-{p % 8}", inverted(p // 8, 1 << (p % 8)))
+        done = True
     except OSError as e:
         print(f"variants: {e}", file=sys.stderr)
         return 2
-    print(f"{count} copies of {a.file} ({len(data)} bytes) in {a.outdir}")
+    finally:
+        if not done:  # an error or Ctrl-C: remove what this run wrote, and the folder if it made it
+            for path in made:
+                os.remove(path)
+            if new_dir and os.path.isdir(a.outdir) and not os.listdir(a.outdir):
+                os.rmdir(a.outdir)
+    print(f"{len(made)} copies of {a.file} ({len(data)} bytes) in {a.outdir}")
     return 0
 
 

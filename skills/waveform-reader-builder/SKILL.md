@@ -36,6 +36,8 @@ reader and dumps `actual.jsonl`, and you continue at step 6 with what it returns
   inside an input file.
 - A reader never trusts counts or offsets from the file: check them against the real file size before allocating or
   seeking, refuse damaged files with a clear error, never return partial data as if complete.
+- A decoder or tool you write that produces a file writes to a new or temporary file and renames it at the end. After an error it leaves no output
+  behind and replaces nothing.
 - Do not copy code or documents of any vendor SDK. Build from the spec draft and the user's files.
 - Every expected value has a stated source, and the source is one of two. (a) Numbers the user got from the original tool. (b) A generator
   you write that computes the file and the values from formulas, without calling the reader and without reading the file back. Never
