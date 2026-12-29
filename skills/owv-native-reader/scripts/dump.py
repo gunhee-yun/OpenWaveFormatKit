@@ -9,7 +9,8 @@ LIBRARY is the built .dll/.so. The script calls the plugin's C functions directl
 functions); it does not need OWV. It reads the file only through the plugin. Analog signals only: this
 script does not read capability bits, so a digital signal ends the dump with an "error" line from the plugin.
 
---signal (a.b.c, a/b/c or #index; repeatable), --x-from and --x-to print a VIEW: only those signals and that x range
+--signal (the escaped name as compare.py prints it, a.b.c, a/b/c or #index; repeatable; a name that fits two signals is exit 2,
+with the list to choose from), --x-from and --x-to print a VIEW: only those signals and that x range
 (both ends included), found by binary search on x, at most --max-data points each. A view is not a dump: compare.py
 refuses it. A view, and --stats on a full dump, also print on stderr the time taken by open, the signal list and the
 reads, and the peak memory of the reading process (Python included).
@@ -49,6 +50,7 @@ import ctypes as C
 import hashlib
 import json
 import os
+import re
 import struct
 import subprocess
 import sys
@@ -99,6 +101,21 @@ def split_name(full):
         i += 1
     parts.append("".join(cur))
     return parts
+
+
+def esc_name(parts):
+    """The full name as OWV spec 2.4 writes it: components joined by ".", a "." or "\\" inside one escaped."""
+    return ".".join(c.replace("\\", "\\\\").replace(".", "\\.") for c in parts)
+
+
+def signals_named(target, sigs, by_index=True):
+    """The signals (dicts with "i" and "name", a list of components) that `target` fits. More than one is ambiguous: never take the first.
+    The exact escaped name wins; else the plain a.b.c and a/b/c forms. "#3" is the index, and both the signal called "#3" and
+    signal 3 when there are two such. compare.py and dump.py hold the same text of esc_name() and this function."""
+    hit = [s for s in sigs if target == esc_name(s["name"])] or [s for s in sigs if target in (".".join(s["name"]), "/".join(s["name"]))]
+    if by_index and re.match(r"^#\d{1,9}$", target):
+        hit += [s for s in sigs if s["i"] == int(target[1:]) and s not in hit]
+    return hit
 
 
 def num(v):
@@ -333,9 +350,31 @@ def run(a):
         head = {"type": "view" if view else "file", "axis": {"name": axis.name.decode("utf-8", "replace"), "unit": axis.unit.decode("utf-8", "replace")}, "signals": n.value, "written_by": MARK}
         if STAMP[0]:
             head["written_by_check"], head["written_for"] = ZEROS, STAMP[0]
+        chosen = None
+        if a.signal:
+            listed = []
+            for i in range(n.value):
+                s = Signal()
+                s.struct_size = C.sizeof(Signal)
+                if timed("list", "owv_signal_info", h, i, C.byref(s)):
+                    print(f"dump: owv_signal_info failed for signal {i}", file=sys.stderr)
+                    return EXIT_USAGE
+                listed.append({"i": i, "name": split_name(s.name.decode("utf-8", "replace"))})
+            chosen = set()
+            for target in a.signal:
+                hit = signals_named(target, listed)
+                if not hit:
+                    print(f"dump: no signal is called {target!r}", file=sys.stderr)
+                    return EXIT_USAGE
+                if len(hit) > 1:
+                    print(f"dump: --signal {target!r} fits {len(hit)} signals: {', '.join('#%d %s' % (s['i'], esc_name(s['name'])) for s in hit)}; "
+                          "give one of these names, or its #index", file=sys.stderr)
+                    return EXIT_USAGE
+                chosen.add(hit[0]["i"])
         out(head)
-        wanted = set(a.signal)
         for i in range(n.value):
+            if chosen is not None and i not in chosen:
+                continue
             s = Signal()
             s.struct_size = C.sizeof(Signal)
             if timed("list", "owv_signal_info", h, i, C.byref(s)):
@@ -344,12 +383,6 @@ def run(a):
                 MIDWAY.append(f"signal {i}: owv_signal_info failed")
                 return EXIT_RECORD
             if view:
-                full = s.name.decode("utf-8", "replace")
-                parts = split_name(full)
-                hit = {t for t in a.signal if t in (full, "/".join(parts), ".".join(parts), "#%d" % i)}
-                wanted -= hit
-                if a.signal and not hit:
-                    continue
                 rec = view_signal(a, timed, h, i, s)
                 if rec["type"] == "error":
                     ERROR.append(json.dumps(rec, separators=(",", ":")))
@@ -387,9 +420,6 @@ def run(a):
             if not a.no_data:
                 rec["data"] = data
             out(rec)
-        if wanted:
-            print(f"dump: no signal is called {', '.join(map(repr, sorted(wanted)))}", file=sys.stderr)
-            return EXIT_USAGE
     finally:
         call("owv_close", h)
     if view or a.stats:

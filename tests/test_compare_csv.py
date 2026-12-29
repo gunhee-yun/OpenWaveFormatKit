@@ -329,9 +329,22 @@ def _():
 _NAMES = [(["a", "b"], "", "linear", [0.0, 1.0], [0.0, 0.0]), (["a.b"], "", "linear", [0.0, 1.0], [1.0, 1.0])]
 
 
-@case("two signals that fit one column are not guessed: the candidates are listed with index and path (exit 2)", 2, ('fits 2 signals: #0 a.b, #1 a\\.b', '--map', '#<index>'), ('CONSISTENT',))
+_SPLIT = [(["a.b", "c"], "", "linear", [0.0, 1.0], [0.0, 0.0]), (["a", "b.c"], "", "linear", [0.0, 1.0], [1.0, 1.0])]
+
+
+@case("two signals that fit one column are not guessed: the candidates are listed with index and path (exit 2)", 2, ('fits 2 signals: #0 a\\.b.c, #1 a.b\\.c', '--map', '#<index>'), ('CONSISTENT',))
+def _():
+    return cmp("time,a.b.c\n0.000,1.000\n1.000,1.000\n", stream(_SPLIT, axis_unit=""))
+
+
+@case("a header that is one signal's escaped name is that signal, not another's plain form", 1, ('FAIL #0 a.b',))
 def _():
     return cmp("time,a.b\n0.000,1.000\n1.000,1.000\n", stream(_NAMES, axis_unit=""))
+
+
+@case("--signals with a name that fits two signals is refused also when only one has a column", 2, ('--signals', 'fits 2 signals'))
+def _():
+    return cmp("time,a.b/c\n0.000,0.000\n1.000,0.000\n", stream(_SPLIT, axis_unit=""), "--signals", "a.b.c")
 
 
 @case("--map to an index decides which of two same-named signals is compared", 3, ('#1 a\\.b', 'CONSISTENT'))
@@ -344,9 +357,9 @@ def _():
     return cmp("time,a.b\n0.000,1.000\n1.000,1.000\n", stream(_NAMES, axis_unit=""), "--map", "a.b=#0")
 
 
-@case("a --map target that fits two signals is refused and lists them", 2, ('fits 2 signals', '#0 a.b', '#1 a\\.b'))
+@case("a --map target that fits two signals is refused and lists them", 2, ('fits 2 signals', '#0 a\\.b.c', '#1 a.b\\.c'))
 def _():
-    return cmp("time,a.b\n0.000,1.000\n1.000,1.000\n", stream(_NAMES, axis_unit=""), "--map", "a.b=a.b")
+    return cmp("time,x\n0.000,1.000\n1.000,1.000\n", stream(_SPLIT, axis_unit=""), "--map", "x=a.b.c")
 
 
 @case("two identical signal names are not guessed (exit 2)", 2, ('fits 2 signals', '#0 x', '#1 x'))

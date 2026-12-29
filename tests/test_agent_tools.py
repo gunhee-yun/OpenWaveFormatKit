@@ -118,6 +118,23 @@ def main():
     rc, out, err = run(DUMP, lib, write(os.path.join(tmp, "dup.owsy"), owsy([long_a, long_a])))
     case("two equal long names are still refused", rc == 3 and "duplicate" in out, (rc, out))
 
+    # equal names with different structure: one rule in dump.py and compare.py
+    rule = lambda p: re.search(r"^def esc_name.*?return hit\n", open(p, encoding="utf-8").read(), re.S | re.M).group(0)
+    case("dump.py and compare.py hold the same name rule", rule(DUMP) == rule(COMPARE), "")
+    p = write(os.path.join(tmp, "split.owsy"), owsy(["a.b/c", "a/b.c", "d/e", "d.e", "#0"]))
+
+    def pick(name):
+        rc, out, err = run(DUMP, lib, p, "--signal", name)
+        return rc, [r["i"] for r in jsonl(out)[1:]] if rc == 0 else out, err
+
+    rc, out, err = pick("a.b.c")
+    case("a plain name that fits two signals is exit 2 and lists their escaped names and indexes", rc == 2 and out == ""
+         and "#0 a\\.b.c" in err and "#1 a.b\\.c" in err, (rc, out, err))
+    got = [pick(n)[:2] for n in ("a\\.b.c", "a.b\\.c", "a.b/c", "d.e", "d\\.e", "d/e", "#3")]
+    case("the escaped name wins over a looser form, and a/b/c and #index work", got == [(0, [0]), (0, [1]), (0, [0]), (0, [2]), (0, [3]), (0, [2]), (0, [3])], got)
+    rc, out, err = run(DUMP, lib, p, "--signal", "#0", "--out", os.path.join(tmp, "amb.jsonl"))
+    case("a signal called #0 next to index 0 is ambiguous, and nothing is written", rc == 2 and "#4 #0" in err and not os.path.exists(os.path.join(tmp, "amb.jsonl")), (rc, err))
+
     # variants
     vdir = os.path.join(tmp, "variants")
     rc, out, err = run(VARIANTS, BASIC, vdir, "--cut", "32", "--change", "8", "--flips", "5")

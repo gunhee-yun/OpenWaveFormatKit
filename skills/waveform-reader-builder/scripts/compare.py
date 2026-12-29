@@ -622,20 +622,18 @@ def esc_name(parts):
     return ".".join(c.replace("\\", "\\\\").replace(".", "\\.") for c in parts)
 
 
-def names_of(sig):
-    return (esc_name(sig["name"]), full_name(sig), slash_name(sig))
+def signals_named(target, sigs, by_index=True):
+    """The signals (dicts with "i" and "name", a list of components) that `target` fits. More than one is ambiguous: never take the first.
+    The exact escaped name wins; else the plain a.b.c and a/b/c forms. "#3" is the index, and both the signal called "#3" and
+    signal 3 when there are two such. compare.py and dump.py hold the same text of esc_name() and this function."""
+    hit = [s for s in sigs if target == esc_name(s["name"])] or [s for s in sigs if target in (".".join(s["name"]), "/".join(s["name"]))]
+    if by_index and re.match(r"^#\d{1,9}$", target):
+        hit += [s for s in sigs if s["i"] == int(target[1:]) and s not in hit]
+    return hit
 
 
 def desc(sig):
     return f"#{sig['i']} {esc_name(sig['name'])}"
-
-
-def find_signals(target, sigs):
-    """Signals that a name fits: its full (a.b.c, a "." inside a component as "\\." or plain) or slash (a/b/c) path first; '#3' means the signal with index 3 only when no signal is called '#3'."""
-    named = [s for s in sigs if target in names_of(s)]
-    if not named and re.match(r"^#\d{1,9}$", target):
-        return [s for s in sigs if s["i"] == int(target[1:])]
-    return named
 
 
 def match_columns(cols, sigs, maps):
@@ -647,8 +645,8 @@ def match_columns(cols, sigs, maps):
             raise CsvError(f"--map: no CSV column is called {key!r} (columns: {', '.join(repr(c['label']) for c in cols[:12])})")
         if len(hit) > 1:
             raise CsvError(f"--map: {key!r} fits {len(hit)} columns ({', '.join(repr(cols[k]['label']) for k in hit)}); use the full column header")
-        cand = find_signals(target, sigs)
-        if cand and re.match(r"^#\d{1,9}$", target) and any(target in names_of(s) for s in sigs) and any(s["i"] == int(target[1:]) and target not in names_of(s) for s in sigs):
+        cand = signals_named(target, sigs)
+        if len(cand) > 1 and len(signals_named(target, sigs, by_index=False)) == 1 and re.match(r"^#\d{1,9}$", target):
             raise CsvError(f"--map: {target!r} is the name of one signal and the index of another; give the column a header that is exactly the signal's name instead of a --map")
         if not cand:
             raise CsvError(f"--map: {target!r} is not a signal of the reader (use a name such as {esc_name(sigs[0]['name']) if sigs else 'a.b'} or #<index>)")
@@ -663,7 +661,7 @@ def match_columns(cols, sigs, maps):
         if k in forced:
             out.append((c, forced[k]))
             continue
-        cand = [s for s in sigs if c["label"] in names_of(s)]  # the whole header, exactly: nothing is read out of it
+        cand = signals_named(c["label"], sigs, by_index=False)  # the whole header, exactly: nothing is read out of it
         if len(cand) == 1:
             out.append((c, cand[0]))
             continue
@@ -675,12 +673,16 @@ def match_columns(cols, sigs, maps):
     return out, problems
 
 
-def select_columns(pairs, only):
+def select_columns(pairs, only, sigs):
     """Keep the columns that --signals names. A name that fits no column or more than one column is an error."""
     keep = []
     for t in only:
         hit = [k for k, (c, s) in enumerate(pairs) if c["label"] == t]
-        hit = hit or [k for k, (c, s) in enumerate(pairs) if s is not None and t in names_of(s) + (f"#{s['i']}",)]
+        if not hit:
+            named = signals_named(t, sigs)
+            if len(named) > 1:
+                raise CsvError(f"--signals {t!r} fits {len(named)} signals: {', '.join(desc(s) for s in named)}; use \"#<signal index>\" or the full column header")
+            hit = [k for k, (c, s) in enumerate(pairs) if s is not None and s in named]
         if not hit:
             raise CsvError(f"--signals names no column: {t!r}")
         if len(hit) > 1:
@@ -883,7 +885,7 @@ def csv_compare(exp_path, act, a):
         pairs, problems = match_columns(cols, sigs, maps)
         left_out = 0
         if only is not None:
-            kept = select_columns(pairs, only)
+            kept = select_columns(pairs, only, sigs)
             left_out = len(pairs) - len(kept)
             pairs = kept
             problems = [p for p in problems if any(f"column {c['label']!r} " in p for c, _ in pairs)]
