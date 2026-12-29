@@ -41,12 +41,13 @@ Evidence must include one **externally known** fact (run length, a known sample 
 ## 6. Sample data
 
 Layout (contiguous per signal, blocks, interleaved), encoding (type, scale/offset, compression), how the number of
-samples per signal is known, missing values / gaps.
+samples per signal is known (stored, or only by walking the data: say what to walk), missing values / gaps. Which bytes are enough to list
+the signals (so that a reader can open without reading samples). Packing: bit width and order, chunk headers, codec, items that cross chunks.
 
 ## 7. Size rule and damage
 
-Formula for the file size (or end marker). What a truncated, over-long, or inconsistent file looks like and how a
-reader should refuse it.
+Formula for the file size (or end marker). What a truncated, over-long, unfinished or inconsistent file looks like and how a
+reader should refuse it. Is there a checksum? Without one a changed value cannot be detected.
 
 ## 8. Open questions
 

@@ -4,6 +4,52 @@ Format: **symptom -> hypothesis -> local check -> fix / acceptance.** Every exam
 format OWSY. Numbers below are
 real output for `basic.owsy` (7302 bytes). Commands are `python scripts/probe.py FILE ...`.
 
+## When the size formula does not close
+
+Signs of packed or compressed data: the file grows by a fraction of a byte, or by a changing amount, per added point; a value you wrote is nowhere in
+the file in any integer or float type; a constant signal makes the file much smaller; the bytes look random.
+
+Work from controlled runs where you can (step 2 of the skill), changing one known value or one count at a time.
+
+1. **Search at every bit offset.** Fields need not start on a byte. Try your value as it is, and as value/step for likely steps, at widths 8 to 64, in both
+   bit orders. Hits that repeat at a fixed distance give the width.
+
+```python
+def bit_find(data, value, width, msb_first=False):
+    """Bit offsets at which `value` (an integer code) stands as a field of `width` bits."""
+    order = 1 if msb_first else -1
+    bits = "".join(format(b, "08b")[::order] for b in data)
+    pat = format(value & (1 << width) - 1, "0%db" % width)[::order]
+    return [i for i in range(len(bits) - width + 1) if bits.startswith(pat, i)]
+```
+
+2. **Streams cut into chunks.** If the first chunk decodes and later ones start with garbage, items cross the border: remove each chunk's header, join the
+   payloads, then decode. A producer may cut anywhere, also inside one value.
+3. **Standard codecs.** `zlib` (raw, zlib and gzip), `bz2` and `lzma` are in Python; zstd and lz4 need a package (ask before installing). Try at every
+   offset, and on each chunk as well as on the joined chunks:
+
+```python
+import zlib
+
+def zlib_streams(data):
+    for off in range(len(data)):
+        for wbits in (15, 31, -15):  # zlib, gzip, raw deflate
+            d = zlib.decompressobj(wbits)
+            try:
+                out = d.decompress(data[off:])
+            except zlib.error:
+                continue
+            if d.eof and len(out) >= 16:  # raw deflate also gives chance hits: check what comes out
+                yield off, wbits, out
+```
+
+4. Still nothing: values may be stored as differences from the previous one (look at a ramp: the same code again and again), or byte-shuffled. Write it as an
+   open question and ask for more runs. Do not guess.
+
+| Symptom | Hypothesis | Local check | Fix / acceptance |
+|---|---|---|---|
+| A chain of links or offsets ends early, only in some files | The producer leaves its own links unset in long or many-signal files | Compare with the sizes and order of the blocks read by position | Read by position and require every link that is set to agree; say so in the draft |
+
 ## Endianness and word size
 
 | Symptom | Hypothesis | Local check | Fix / acceptance |
@@ -42,10 +88,5 @@ real output for `basic.owsy` (7302 bytes). Commands are `python scripts/probe.py
 |---|---|---|---|
 | Size formula predicts 7302 bytes, file has 7202 (`truncated_data.owsy`) | File cut off during copy or write | `probe` shows size; compare with the formula. The last signal's data ends early | A reader must refuse (CORRUPT) and never return partial data as if complete. Accept when every file in the damaged set is refused and none crashes |
 | File is 8 bytes longer than the formula (`trailing_bytes.owsy`) | Trailing data, or a wrong formula | `probe --offset 7302 --hex 16` | Decide: unknown trailing bytes are an error for a strict reader. Record the decision |
+| A count or end marker is zero or missing, or the last block is short, in a file copied during a run or from a stopped run | The file is still being written, or never was finished | Make one (copy during a run, or stop a run) and compare it with the finished file | Refuse it (CORRUPT) with a message that says unfinished; never return the written part as if it were all |
 | Header says 4 294 967 295 samples in a 102-byte file (`huge_sample_count.owsy`) | Damaged count | Size formula wildly exceeds the file size | Refuse **before** allocating anything from that count |
-
-## Lazy metadata vs data on demand
-
-| Symptom | Hypothesis | Local check | Fix / acceptance |
-|---|---|---|---|
-| Looking at the header is quick, looking at values needs the whole file | The signal list is at the start, the samples are far away | `probe --offset N` at the data start; the list is complete within the first bytes | Note in the draft: "metadata = first K bytes, samples at offset f(signal)". The builder uses this to open lazily |

@@ -14,15 +14,12 @@ OWSY. Scripts: `scripts/compare.py` (here) and whatever dump command your reader
 | Only samples after a position differ (here 64, 128, 192) | A read range crosses a block boundary and the reader restarts at the wrong offset | Dump with a tiny read size and a huge one (`--chunk 1` vs `--chunk 65536`); the outputs must be identical | The split bug is fixed when the hashes are identical for every split. This does not check the values |
 | Everything matches except one hash and the data lines look equal | NaN or `-0.0`: NaN gaps hash as one canonical NaN; `-0.0` and `0.0` are different values | Look for `"nan"` and `-0.0` in both data lists | Keep the sign of zero and the gaps exactly as stored |
 | float32 signal differs in the 8th digit | The expected values were computed in double and never rounded to float32 | The file holds the float32 value; the expectation must be that value widened to double | In the generator, round the formula value to float32 and write that same rounded value to the file and to the expected file |
-| Expected file produced by running your own parser | The comparison is L1, not L2 | Check where `expected.jsonl` came from | Regenerate it from a generator or a user-supplied reference, or call the result L1 |
 
-## Hierarchy, duplicates, aliases
+## Hierarchy
 
 | Symptom | Hypothesis | Local check | Fix / acceptance |
 |---|---|---|---|
-| `name` expected `["top","core.0","vout"]`, got `["top","core","0","vout"]` | The reader split on the dot of a component, or escaped it twice | Print the raw name and the list side by side | Split only on the format's real separator; escape only when a flat string is required (OWV: spec 2.4) |
-| Two table entries have one name | Duplicate names in a damaged file (`duplicate_names.owsy`) | Count distinct names against the signal count | Refuse with CORRUPT, or document how duplicates are told apart; never suffix silently |
-| Two names, identical data | Alias | Equal `sha256` for two signals | Expose both as separate signals; do not merge |
+| `name` expected `["top","core.0","vout"]`, got `["top","core","0","vout"]` | The reader split on the dot of a component, or escaped it twice | Print the raw name and the list side by side | Split only on the format's real separator; escape only when a flat string is required (OWV: spec 2.4; `compare.py` accepts a CSV header with `\.` or with a plain dot) |
 
 ## Per-signal time axes and block chains
 
@@ -35,8 +32,7 @@ OWSY. Scripts: `scripts/compare.py` (here) and whatever dump command your reader
 
 | Symptom | Hypothesis | Local check | Fix / acceptance |
 |---|---|---|---|
-| Reader returns fewer samples without an error | Truncation not detected at open | Run the damaged copies of the file (step 8 of `SKILL.md`): each must give an error line | Check `size >= offset + count*size_of_type` with overflow-safe arithmetic at open. Acceptance: every damaged file refused (CORRUPT/UNSUPPORTED/NOT_OURS), none crashes |
-| Reader allocates gigabytes for a tiny file | A count from the header is trusted | `huge_sample_count.owsy` (102 bytes, 4 294 967 295 samples) | Validate counts against the file size **before** allocating |
+| Reader returns fewer samples without an error | Truncation not detected at open | Run the damaged copies of the file (step 8 of `SKILL.md`): each must give an error line | Check `size >= offset + count*size_of_type` with overflow-safe arithmetic at open. Never allocate from a count you have not checked against the file size. Acceptance: every cut or extended file refused (CORRUPT/UNSUPPORTED/NOT_OURS), none crashes |
 | File shrinks after open | The file was truncated or replaced while open | Not reproducible from the file alone | A read past the end must return an error, not stale or zero data |
 
 ## Lazy metadata vs sample data on demand
@@ -44,12 +40,10 @@ OWSY. Scripts: `scripts/compare.py` (here) and whatever dump command your reader
 | Symptom | Hypothesis | Local check | Fix / acceptance |
 |---|---|---|---|
 | Opening a 2 GB file takes minutes | `open` reads the samples | Time `open` on a big file with the signal count only | Open reads header and table only; samples are read per range. Acceptance: open time independent of the sample count |
-| The viewer asks for 1 sample at a time | Reads are tiny | Count read calls in the dump with `--chunk 1` | Correctness must not depend on the split; speed comes from larger chunks (<= 65 536 in OWV) |
 
 ## Memory and large files
 
 | Symptom | Hypothesis | Local check | Fix / acceptance |
 |---|---|---|---|
 | Memory grows with file size | The reader loads the file or all samples | Watch the process memory while dumping a generated 100 MB file | Stream: read a bounded chunk, decode, hash, drop. Memory proportional to the chunk |
-| Hash of a huge signal needs all samples in memory | The comparison script buffers everything | Use `--no-data` (hash only; the hash is computed chunk by chunk) | Print `data` only for small signals |
 | Reader crashes on a >4 GiB file | 32-bit offsets or `int` sizes | Use 64-bit file offsets (`fseeko`/`_fseeki64`) and `uint64_t` sizes everywhere | Acceptance: a generated sparse test file larger than 4 GiB opens and reads its last sample |

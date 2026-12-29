@@ -28,7 +28,8 @@ right before the replace; a mark, a name, a checksum file made by `sha256sum` or
 `--overwrite`, which decides WHAT may be replaced, never WHETHER a failed run may replace it. A link, a read-only file and a file made by an older kit version are not replaced either. Inputs, the library and the source file are never replaced. A failed or interrupted run leaves your
 files as they were, and so does a run that ends with a non-zero exit: `dump.py` never replaces an existing `--out` file after
 a refusal or a read error (exit 4: nothing was written; exit 3: an error record was written to a new file), `build.py` moves the library and the manifest in together or not at all, `install_isolated.py` removes
-again what it installed when a step or the verification fails, `gen_synth.py --overwrite` replaces all files or none. `dump.py` runs the reader in a child process, so a reader that crashes leaves no file behind.
+again what it installed when a step or the verification fails, `gen_synth.py --overwrite` replaces all files or none. `variants.py` writes only into a new or
+empty folder. `dump.py` runs the reader in a child process, so a reader that crashes leaves no file behind.
 
 ## Cloud agents
 
@@ -45,6 +46,7 @@ What the kit does, and what it cannot do:
   connection. Whether your agent sends your data is decided by the agent and your settings, not by this kit.
 - To limit exposure, use your agent's own controls (permissions, sandbox, deny rules, an empty working folder that
   holds only the file you chose), and prefer a small or synthetic file.
+- To give an agent a task in writing and not be asked, write: "You may read <file or folder> with this agent; what it reads may be sent to its provider."
 - The skills ask, before the first read of your file, whether its data may leave the machine. If you say it must stay, or you do not know, they stop and do not read the file.
 - Confidential or export-controlled data: do not use a cloud agent. Use a local model, or write the spec by hand and
   use only the comparison tools.

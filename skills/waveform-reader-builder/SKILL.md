@@ -78,7 +78,9 @@ Exit codes: 0 the complete check passed; 1 a difference; 2 invalid input or usag
 ## Steps
 
 0. Before the first read of the user's file, ask whether its data may leave this machine. It does if this agent runs on a hosted service.
-   Skip the question if the user already answered it for this file.
+   Skip the question only if the user, or the task brief you were given, says in words that this agent may read the file. The sentence that says it:
+   "You may read <file or folder> with this agent; what it reads may be sent to its provider." "Analyze this file", "upload nothing" or the fact that
+   a hosted agent was given the task do not say it.
    - If the user says it may, go on to step 1.
    - If the user says it must stay local, or does not know, stop. Do not read, print or summarise the file. Tell the user to use a fully local
      agent, or to run the tools by hand, and say that nothing was read.
@@ -100,15 +102,19 @@ Exit codes: 0 the complete check passed; 1 a difference; 2 invalid input or usag
 6. Compare.
    - If you have a JSONL reference: `compare.py expected.jsonl actual.jsonl`.
    - If you have a CSV: `compare.py export.csv actual.jsonl`.
-7. Act on the result (next section).
-8. Check damaged files.
-   - Build truncated, over-long, wrong-magic and huge-count variants of a good file.
-   - Decide which refusal codes each variant must get: wrong magic is `NOT_OURS`, a cut-off or over-long file or a huge count is `CORRUPT` (or `LIMIT`),
-     an unknown version is `UNSUPPORTED`.
-   - Dump each damaged file to its own new `--out` name, then run
-     `compare.py --expect-error CODES actual.jsonl THE_DAMAGED_FILE THE_LIBRARY` with the codes for that file. A wrong code is exit 1.
+7. Act on the result (next section). Every run also prints the largest x and y difference; report them. When you convert the original tool's export,
+   keep every digit: the CSV check can only be as sharp as the digits it is given.
+8. Check damaged files. The reader must refuse structural damage: cut off, extended, still being written, wrong magic, unknown version, counts,
+   offsets and lengths that disagree. A changed value in a file without a checksum cannot be detected by any reader: measure how much goes unnoticed.
+   - `python <skills folder>/waveform-reader-builder/scripts/variants.py GOOD_FILE NEW_FOLDER --cut N --change OFFSET` writes cut, extended and changed
+     copies. Give `--cut` at every internal boundary and `--change` at every byte of a count, offset or length (from `spec.md`).
+   - Wrong magic is `NOT_OURS`, an unknown version `UNSUPPORTED`, a cut or extended file or a huge count `CORRUPT` (or `LIMIT`). Dump a damaged file to its
+     own new `--out` name and run `compare.py --expect-error CODES actual.jsonl THE_DAMAGED_FILE THE_LIBRARY`. A wrong code is exit 1.
    - With both the file and the library given, the record must be about that file's bytes and that library; a record of another file or of an
      older build fails. What is not given, the result says it was not checked.
+   - For all copies at once (gcc on Linux), build `owv-native-reader/assets/asan_harness.c` with the reader (the command is at its top). It stops on a memory
+     error and prints one line per file. A cut or extended copy that opens is a finding. Report "K of N changed copies opened with other values"
+     (OK with another hash than the good file). Without the harness, dump each copy and compare.
    - Nothing may crash or hang.
 9. Check the time axis (see "Standing rules").
 10. Report: level reached, files used, what was not checked, open questions.
@@ -140,7 +146,7 @@ Exit codes: 0 the complete check passed; 1 a difference; 2 invalid input or usag
 
 ## Standing rules
 
-- Time axis, final check: take a long run (1 ms or more) and compare the last time point with the original tool, exported with
+- Time axis, final check (`dump.py ... --signal NAME --x-from A` reads just the end): take a long run (1 ms or more) and compare the last time point with the original tool, exported with
   15 or more digits. If the file is a synthetic sample with no original tool, skip this check, say that you skipped it and why. A short run or a CSV with few digits has a wide window (the result prints the largest time allowance, half of the last
   digit of the x cell), so a tiny time error hides inside it. A row whose window is wider than a quarter of the sample spacing is not compared
   at all (exit 2 when no row can be compared: export the time with more digits). A CSV x that no reader sample explains is not compared (exit 2:

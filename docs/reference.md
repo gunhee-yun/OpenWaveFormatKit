@@ -20,7 +20,7 @@ This is the complete check. Both files are validated first ([canonical-jsonl.md]
 a refusal is exactly one `error` line; otherwise one `file` line followed by `signal` or `unsupported` lines whose indexes 0 to N-1 each appear once.
 
 Compared per signal: name (component list), kind, width, unit, interp, time, ts, samples, sha256 and every sample both sides carry. The comparison is
-exact: same bits, NaN equals NaN, no tolerance. If a stored value is not what you expect, find out why before you accept the difference.
+exact: same bits, NaN equals NaN, no tolerance. Every run prints the largest x and y difference over the samples both sides carry as data. If a stored value is not what you expect, find out why before you accept the difference.
 
 - A signal with fewer `data` points than `samples` is a preview. It is compared over the points both sides have, and the result is `PARTIAL_MATCH`.
 - A side without `data` (`dump.py --no-data`) is compared by sha256 only.
@@ -33,7 +33,8 @@ what was not checked. A record written by hand, or by a reader that lies, is not
 
 ## CSV against JSONL
 
-The CSV check is a screen. It asks one question of every CSV point: do the reader's samples explain it, within the digits the CSV prints? A point that
+The CSV check is a screen. It prints the largest x and y difference between a compared CSV point and the reader's nearest sample; the CSV's own
+rounding is part of that figure. It asks one question of every CSV point: do the reader's samples explain it, within the digits the CSV prints? A point that
 nothing explains is `DIFFERENT`. When every point is explained the result is `CONSISTENT`: nothing contradicts the reader, nothing is proven. A CSV holds
 only some points, with rounded digits, so a wrong reader can pass.
 
@@ -47,7 +48,7 @@ only some points, with rounded digits, so a wrong reader can pass.
 
 ### Which column is which signal
 
-- A column is compared only when its whole header is exactly the signal's full name (`a.b.c`) or slash name (`a/b/c`). Case and spaces count.
+- A column is compared only when its whole header is exactly the signal's full name (`a.b.c`; a dot inside a component as `\.` or plain) or slash name (`a/b/c`). Case and spaces count.
   `v(out)` and `out [mV]` are not `out`. Nothing is read out of a header: no unit, no wrapper, no ` X` or ` Y` ending.
 - `--map "CSV HEADER=signal name"` or `--map "CSV HEADER=#index"` names the signal of one column. `--signals A,B` limits the check to those columns.
 - A column that fits no signal or more than one, a text or blank column, a column of a signal without samples, and a column whose x values are
@@ -101,7 +102,8 @@ reads samples in ranges.
 - Header: `skills/owv-native-reader/references/owv_plugin.h` and `owv_time.h`. Short digest: `abi-digest.md`. Normative text: `reader-spec.md`. Pinned
   copies: `PINNED.md`.
 - Manifest `<id>.owvplugin.json` next to the library: id, version, library names with their sha256.
-- `dump.py` runs the library in a child process, so a reader that crashes leaves no file behind. It prints canonical JSONL.
+- `dump.py` runs the library in a child process, so a reader that crashes leaves no file behind. It prints canonical JSONL. `--signal`, `--x-from` and
+  `--x-to` print a view of one part instead, with times and peak memory; `compare.py` does not take a view.
 - An OWV install goes only into a scratch folder: `install_isolated.py` copies the library and manifest to `<target>/plugins/<id>/`, loads it from there and
   prints the environment variables for a new terminal window. See `skills/owv-native-reader/references/install-isolated.md`.
 

@@ -25,4 +25,5 @@ The viewer is OpenWaveViewer (OWV). The format is the invented sample format in 
 - Real EDA waveform formats: the kit was run on the sample format only.
 - AC (complex) data and several datasets in one file.
 - Large files (above 4 GiB or 10 million samples), many thousands of signals.
+- `variants.py`, `dump.py` views and `--stats` on Windows. `asan_harness.c` anywhere but gcc on Linux.
 - macOS, ARM, 32-bit, big-endian, clang, other Linux distributions.

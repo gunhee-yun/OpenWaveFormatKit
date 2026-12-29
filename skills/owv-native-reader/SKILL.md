@@ -47,7 +47,8 @@ Run from the user's work folder. The scripts are in `<skills folder>/owv-native-
 
 ```
 python <skills>/owv-native-reader/scripts/build.py SOURCE.c --id ID --ext .EXT --out build [--name "Name"] [--version 0.1.0] [--cc CC] [--overwrite]
-python <skills>/owv-native-reader/scripts/dump.py build/LIB INPUT --out actual.jsonl [--no-data] [--max-data N] [--chunk N] [--overwrite]
+python <skills>/owv-native-reader/scripts/dump.py build/LIB INPUT --out actual.jsonl [--no-data] [--max-data N] [--chunk N] [--stats] [--overwrite]
+python <skills>/owv-native-reader/scripts/dump.py build/LIB INPUT --signal NAME [--x-from A] [--x-to B]
 python <skills>/owv-native-reader/scripts/check.py build/ID.owvplugin.json GOOD1 GOOD2 --owv OWV_FOLDER [--python PYTHON_WITH_NUMPY] [--timeout S]
 python <skills>/owv-native-reader/scripts/install_isolated.py build --id ID --target NEW_SCRATCH_FOLDER
 python <skills>/owv-native-reader/scripts/check_package.py build/ID.owvplugin.zip
@@ -58,6 +59,8 @@ python <skills>/owv-native-reader/scripts/check_package.py build/ID.owvplugin.zi
   Exit 0 and the lines `built ...`, `manifest ...` and `package ...` mean success. Exit 2 with a message means the compiler named by `--cc` cannot run.
 - `dump.py`: reads the library and one input file, writes `--out` (a new file, never the input or the library). Exit 0 and no output means success. Exit 3: the reader
   refused the file, the error record is in `--out`. Exit 4: nothing was written. Exit 2: bad usage or missing input.
+  `--signal`, `--x-from` and `--x-to` print only that part, with the time for open, signal list and reads and the peak memory: use it while debugging and
+  on large files. `compare.py` refuses such a view; compare a full dump.
 - `check.py`: needs an OWV source tree (`--owv`). Pass only valid sample files; the checker builds its own damaged variants.
 - `install_isolated.py`: the target folder must be new or empty.
 - `check_package.py`: checks the package `build.py` wrote (layout, manifest, hashes) without OWV. Exit 0 means well formed, not safe or correct.
@@ -65,7 +68,9 @@ python <skills>/owv-native-reader/scripts/check_package.py build/ID.owvplugin.zi
 ## Steps
 
 0. Before the first read of the user's file, ask whether its data may leave this machine. It does if this agent runs on a hosted service.
-   Skip the question if the user already answered it for this file.
+   Skip the question only if the user, or the task brief you were given, says in words that this agent may read the file. The sentence that says it:
+   "You may read <file or folder> with this agent; what it reads may be sent to its provider." "Analyze this file", "upload nothing" or the fact that
+   a hosted agent was given the task do not say it.
    - If the user says it may, go on to step 1.
    - If the user says it must stay local, or does not know, stop. Do not read, print or summarise the file. Tell the user to use a fully local
      agent, or to run the tools by hand, and say that nothing was read.
@@ -76,6 +81,9 @@ python <skills>/owv-native-reader/scripts/check_package.py build/ID.owvplugin.zi
    - The template computes x as `t0 + i*dt` and reads each signal as one contiguous block.
    - If the file stores its own x values or interleaves the signals, replace `decode_range()` and the block loop in `owv_read()`, and refuse x
      values that are not finite or that decrease.
+   - Point count not stored in the file: count in `owv_signal_info` on first use, keep the result and the checkpoints for random reads (see the comment there).
+     The count must not change while the handle is open. Hosts ask every signal when they list them, so this can read all data at open: measure it
+     with `dump.py --stats` on a large file and tell the user.
    - The template is a complete working reader for the toy format OWSY. It already handles handles, error codes, UTF-8 Windows paths,
      `struct_size`, copy-out reads and name escaping.
 3. Build: `build.py <id>.c --id myfmt --ext .myf --name "My format" --version 0.1.0 --out build` (the id of `<id>.c` is the `--id`).

@@ -222,7 +222,7 @@ If the data must stay on your machine, do not use an agent that sends what it re
 
 Start the agent in your project folder (skills installed as above) and type a prompt like this, with your own values in place of the angle brackets:
 
-> Use the waveform-format-analysis skill on <PATH TO YOUR FILE>. I may analyze this file: <WHAT YOU MAY DO WITH IT, for example "it is my own simulation output; read it only and do not send it anywhere else">. The time axis: <FACT, for example "a transient from 0 to 10 us">.
+> Use the waveform-format-analysis skill on <PATH TO YOUR FILE>. I may analyze this file: <WHY, for example "it is my own simulation output">. You may read it with this agent; what it reads may be sent to its provider. The time axis: <FACT, for example "a transient from 0 to 10 us">.
 > Write spec.md and give evidence for each claim. Ask me for facts only I have. Then use waveform-reader-builder and owv-native-reader to write a reader, dump its values to actual.jsonl and
 > compare them with <TRUSTED NUMBERS: path of the CSV or JSONL from the original tool, which signals, and their units>. I do not need the OpenWaveViewer plugin. Tell me the result, the evidence level and what was not checked.
 
