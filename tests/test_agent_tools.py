@@ -337,6 +337,15 @@ def main():
              and hashes.get("cut-32.owsy") == "CORRUPT" and hashes.get("append-zero1.owsy") == "CORRUPT"
              and any(v.startswith("OK") and v != hashes["basic.owsy"] for k, v in hashes.items() if k.startswith("flip-")) , hashes)
 
+    if os.name != "nt" and shutil.which("gcc") and os.path.isfile(exe):  # owv_sniff is optional: the harness links without it
+        source = open(TEMPLATE, encoding="utf-8").read().replace("OWV_API int owv_sniff(", "static __attribute__((unused)) int not_exported_sniff(")
+        bare = write(os.path.join(tmp, "nosniff.c"), source.encode())
+        exe2 = os.path.join(tmp, "harness2")
+        b = subprocess.run(san + ["-Wall", "-Werror", "-I", os.path.join(NR, "references"), os.path.join(NR, "assets", "asan_harness.c"), bare,
+                                  "-lm", "-o", exe2], capture_output=True, text=True)
+        r = subprocess.run([exe2, BASIC], capture_output=True, text=True, errors="replace", timeout=300) if b.returncode == 0 else b
+        case("the harness builds and runs with a reader that leaves out owv_sniff", r.returncode == 0 and "OK signals=5" in r.stdout, r.stdout + r.stderr)
+
     # the second invented format, with the snippets the troubleshooting page prints
     doc = open(os.path.join(SK, "waveform-format-analysis", "references", "troubleshooting.md"), encoding="utf-8").read()
     ns = {}

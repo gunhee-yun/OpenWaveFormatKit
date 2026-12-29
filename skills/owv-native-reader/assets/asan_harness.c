@@ -16,6 +16,7 @@
 #include <string.h>
 
 #include "owv_plugin.h"
+#pragma weak owv_sniff /* optional (ABI 1): a reader may leave it out */
 
 #define CHUNK 4096
 #define MAX_POINTS 100000000ull /* per file: a damaged count that passes the reader must not loop for hours */
@@ -31,7 +32,7 @@ static void run(const char *path) {
     uint64_t h = 0, got = 0, hash = 14695981039346656037ull, points = 0;
     uint32_t n = 0;
     owv_axis axis;
-    owv_sniff(path);
+    if (owv_sniff) owv_sniff(path);
     int rc = owv_open(path, &h);
     if (rc) {
         printf("%s: %s\n", path, rc > 0 && rc <= 8 ? codes[rc] : "unknown code");
