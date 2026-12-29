@@ -79,8 +79,11 @@ python <skills>/owv-native-reader/scripts/check_package.py build/ID.owvplugin.zi
 2. Copy `assets/reader_template.c` to the work folder as `<id>.c` and replace the parts marked `[FORMAT]`: the layout comment, display name, axis name and unit,
    `parse_file`, `decode_range`, `sniff_score`. The id and extension come from the build command (step 3).
    - The template computes x as `t0 + i*dt` and reads each signal as one contiguous block.
-   - If the file stores its own x values or interleaves the signals, replace `decode_range()` and the block loop in `owv_read()`, and refuse x
-     values that are not finite or that decrease.
+   - If the file stores its own x values or interleaves the signals, replace `decode_range()` and the block loop in `owv_read()`.
+   - Stored time steps (most circuit simulators): `parse_file` reads only what says where the times are (counts, block offsets and sizes, a block's
+     first time if a table holds it) and refuses what that already shows. `owv_read` checks every time it decodes: finite, and not below the one
+     before it, also the last one before the range and across blocks. A bad one is `CORRUPT`, and `x` and `y` stay untouched (decode into your own
+     buffer first). So such damage is found when it is read, not at open: `dump.py` then exits 4 and writes nothing, so report its message.
    - Point count not stored in the file: count in `owv_signal_info` on first use, keep the result and the checkpoints for random reads (see the comment there).
      The count must not change while the handle is open. Hosts ask every signal when they list them, so this can read all data at open: measure it
      with `dump.py --stats` on a large file and tell the user.
@@ -102,6 +105,7 @@ python <skills>/owv-native-reader/scripts/check_package.py build/ID.owvplugin.zi
 6. Only if the user has OWV: the user installs the reader themselves. After reading the source, they choose Settings > Reader Manager > Import package,
    pick `build/<id>.owvplugin.zip` (or the manifest next to the library) and approve it. It stays installed after a restart. To replace it: raise
    `--version`, rebuild, import again (OWV asks again). To remove it: Revoke approval. To go back: Revert to previous or Use bundled.
+   If the program or task that asked for the reader gives its own install instruction, that takes precedence over the zip.
    Never approve or import for the user.
    Developer option, if the user agreed: install into an isolated directory (`references/install-isolated.md`). The reader then waits in
    Settings > Reader Manager until the user approves it there (newer OWV versions; Refresh finds it without a restart).

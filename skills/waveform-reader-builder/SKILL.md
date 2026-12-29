@@ -97,7 +97,8 @@ Exit codes: 0 the complete check passed; 1 a difference; 2 invalid input or usag
    - If neither is possible, tell the user the result can only be L0 or L1.
    - Write the source of the expected values into your report.
 3. Write the reader. For a C reader, do steps 2 to 4 of `owv-native-reader` here, then come back for step 6. For another language:
-   - Open reads only metadata. Samples are read on demand in bounded chunks. Memory is proportional to the chunk, not the file.
+   - Open reads only metadata. Samples are read on demand in bounded chunks. Memory is proportional to the chunk, not the file. A stored time
+     that goes backwards is therefore refused when it is read (`owv-native-reader`, step 2).
    - Handle these cases: zero samples, one signal, names with separators, NaN gaps, float32 widening, blocks that a read range crosses.
 4. The reader prints canonical JSONL (`references/canonical-jsonl.md`). With `dump.py` of `owv-native-reader` this is done.
 5. Write its output with `--out actual.jsonl`. Do not use a shell redirect: PowerShell 5.1 writes UTF-16.
@@ -156,8 +157,8 @@ Exit codes: 0 the complete check passed; 1 a difference; 2 invalid input or usag
 - If the error grows in proportion to time, the time unit, scale or integer decoding is wrong. Check against a second source, or another file
   format of the same run, never only against files read by the same reader: a reader that is wrong by a constant ratio agrees with itself.
 - Provenance: every expected file says where it came from (generator and formula, or the tool and the export settings). If you cannot say, it is not an expectation.
-- A CSV column is compared only when its whole header is exactly a signal's name. Nothing is read out of a header (no unit, no `v(...)`).
-  No unit is read at all; `--x-scale` and `--y-scale` say that the CSV is not in the reader's unit.
+- A CSV column is compared only when its whole header is exactly a signal's name, or that name followed by the reader's own unit, `name (V)`
+  (the output says so). Nothing else is read out of a header (no `v(...)`). No unit is converted; `--x-scale` and `--y-scale` say that the CSV is not in the reader's unit.
 
 ## When it does not match
 

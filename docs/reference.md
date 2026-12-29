@@ -49,7 +49,8 @@ only some points, with rounded digits, so a wrong reader can pass.
 ### Which column is which signal
 
 - A column is compared only when its whole header is exactly the signal's full name (`a.b.c`; a dot inside a component as `\.` or plain) or slash name (`a/b/c`). Case and spaces count.
-  `v(out)` and `out [mV]` are not `out`. Nothing is read out of a header: no unit, no wrapper, no ` X` or ` Y` ending.
+  `v(out)` and `out [mV]` are not `out`. One ending is looked past: `out (V)` is `out` when no signal is called `out (V)`, the
+  reader's unit of `out` is exactly `V`, and a `note:` line says so (two signals called `out`: exit 2). Nothing else is read: no wrapper, no ` X` or ` Y` ending.
 - A name you type (`--map`, `--signals`, `dump.py --signal`) may be the escaped name (`a.b\.c`), `a.b.c`, `a/b/c` or `#index`. One that fits more than one
   signal in any of these forms is not guessed: exit 2, the signals are listed and nothing is written. Use `#index`, or a spelling that fits one signal only.
   A CSV header does not say whether it is escaped: one that fits two signals in any form is not guessed either; write it escaped or use `--map`.

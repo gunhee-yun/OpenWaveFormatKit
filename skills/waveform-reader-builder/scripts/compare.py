@@ -33,8 +33,10 @@ One header row; delimiter comma, semicolon or tab; UTF-8 with or without a byte 
 signal; "pairs" = an x,y column pair per signal (blank cells at the end of shorter pairs are fine). If the file does not show the layout,
 pass --layout shared|pairs (a column that merely looks like time does not decide it).
   * A column is compared with a signal only when its WHOLE header is exactly that signal's name: the full path "a.b.c" or the slash path "a/b/c"
-    (case and spaces count; "v(out)" is not "out", "out [mV]" is not "out"). --map "CSV HEADER=signal name" or --map "CSV HEADER=#index" names the
-    signal of one column. Nothing is read out of a header: no unit, no "v(...)" wrapper, no " X" / " Y" ending. A column that fits no signal or
+    (case and spaces count; "v(out)" is not "out", "out [V]" is not "out"). --map "CSV HEADER=signal name" or --map "CSV HEADER=#index" names the
+    signal of one column. One ending is looked past: "name (unit)", when no signal is called by the whole header, the unit in the parentheses is the
+    reader's unit of the one signal called "name", and a note says so (two signals called "name": exit 2). Nothing else is read out of a header:
+    no "v(...)" wrapper, no " X" / " Y" ending. A column that fits no signal or
     more than one, a column of a signal without samples, an extra column and a column whose x values are not the reader's sample times (below)
     are printed as "not compared" and counted in the result; they are not a difference. Two columns for one signal are both compared. If no
     column is compared at all the result is exit 2 and says what to pass. The x column is matched against nothing: the axis name is not compared.
@@ -667,6 +669,18 @@ def match_columns(cols, sigs, maps):
             continue
         # the whole header, exactly: nothing is read out of it. It does not say whether it is escaped, so no form wins over another here
         cand = [s for s in sigs if c["label"] in (esc_name(s["name"]), full_name(s), slash_name(s))]
+        tail = None if cand else re.match(r"^(.*\S) \(([^()]+)\)$", c["label"])  # "name (unit)": only when no signal has the whole header
+        if tail:
+            named = [s for s in sigs if tail[1] in (esc_name(s["name"]), full_name(s), slash_name(s))]
+            if len(named) > 1:
+                c["ambiguous"] = (f"column {c['label']!r}: without its unit the header fits {len(named)} signals: {', '.join(desc(s) for s in named)}; "
+                                  f"choose one with --map \"{c['label']}=#<index>\"")
+                out.append((c, None))
+                continue
+            if named and named[0].get("unit") == tail[2] and named[0].get("shortened") is not True:  # the reader's own unit, nothing else in the brackets
+                c["note"] = f"note: column {c['label']!r} is matched to {desc(named[0])} without the unit ({tail[2]}), which is the reader's unit for it"
+                out.append((c, named[0]))
+                continue
         if len(cand) == 1 and cand[0].get("shortened") is True:  # P~index is not the signal's name: a header that reads so may mean another signal
             out.append((c, None))
             problems.append(f"column {c['label']!r} reads as the shortened name of #{cand[0]['i']}, whose real name the reader does not give; "
@@ -902,6 +916,12 @@ def csv_compare(exp_path, act, a):
     except CsvError as e:
         print("compare:", e)
         return EXIT_INVALID
+    for c, _ in pairs:  # of the columns that are to be compared
+        if "ambiguous" in c:
+            print("compare:", c["ambiguous"])
+            return EXIT_INVALID
+        if "note" in c:
+            print(c["note"])
     for c, s in pairs:
         if c["bad"] and s is not None:  # a column that is no signal's name may hold text or blanks: it is "not compared", it does not stop the run
             print("INVALID expected CSV:", c["bad"])

@@ -176,6 +176,33 @@ def long_names(tmp, lib):
     rc, o = csv(short[8], 8, was, "--map", short[8] + "=#8")
     case("--map with #index compares it, marked as shortened", rc == 3 and "(shortened name)" in o and "CONSISTENT" in o, o)
 
+def small_fixes(tmp):
+    """A template without f64 builds without a warning; check.py leaves the OWV folder as it found it."""
+    gcc = shutil.which("gcc")
+    if gcc and os.name != "nt":
+        source = open(TEMPLATE, encoding="utf-8").read()
+        for call in ("lef64(hdr + 16)", "lef64(hdr + 24)", "lef64(raw + 8 * i)"):
+            assert source.count(call) == 1, call
+            source = source.replace(call, "0.0")
+        no_f64 = write(os.path.join(tmp, "nof64.c"), source.encode())
+        r = subprocess.run([gcc, "-c", "-Wall", "-Wextra", "-Werror=unused-function", "-I", os.path.join(NR, "references"), no_f64,
+                            "-o", os.path.join(tmp, "nof64.o")], capture_output=True, text=True, errors="replace")
+        case("a template whose format has no f64 compiles without an unused-function warning", r.returncode == 0, r.stderr)
+    else:
+        print("SKIP the unused-function warning (needs gcc)")
+
+    owv = os.path.join(tmp, "fake-owv")  # stands for an OWV folder: a package whose checker is one line
+    os.makedirs(os.path.join(owv, "openwaveviewer", "native"))
+    for rel, text in (("__init__.py", ""), ("native/__init__.py", ""), ("native/check.py", "print('PASS one')\n")):
+        write(os.path.join(owv, "openwaveviewer", *rel.split("/")), text.encode())
+    found = lambda: sorted(os.path.relpath(os.path.join(d, n), owv) for d, dirs, files in os.walk(owv) for n in dirs + files)
+    before = found()
+    env = {k: v for k, v in os.environ.items() if k not in ("PYTHONDONTWRITEBYTECODE", "PYTHONPYCACHEPREFIX")}
+    r = subprocess.run([sys.executable, os.path.join(NR, "scripts", "check.py"), "no.owvplugin.json", "--owv", owv], env=env,
+                       capture_output=True, text=True, errors="replace", timeout=300)
+    case("check.py writes nothing into the OWV folder", r.returncode == 0 and found() == before, (r.returncode, r.stderr, sorted(set(found()) - set(before))))
+
+
 def main():
     tmp = tempfile.mkdtemp(prefix="owfk-agent-")
     atexit.register(shutil.rmtree, tmp, True)
@@ -224,6 +251,7 @@ def main():
         case(f"CSV header {header} finds the signal with a dot in a name", rc == 3 and "CONSISTENT" in out and "top.core\\.0.vout" in out, out)
 
     long_names(tmp, lib)
+    small_fixes(tmp)
 
     # equal names with different structure: one rule in dump.py and compare.py
     rule = lambda p: re.search(r"^def esc_name.*?return hit\n", open(p, encoding="utf-8").read(), re.S | re.M).group(0)

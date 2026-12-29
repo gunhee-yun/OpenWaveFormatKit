@@ -49,7 +49,7 @@ def main(argv=None):
     if not os.path.isdir(os.path.join(a.owv, "openwaveviewer")):
         print(f"check: no 'openwaveviewer' folder in {a.owv}", file=sys.stderr)
         return 2
-    env = dict(os.environ, PYTHONPATH=a.owv)
+    env = dict(os.environ, PYTHONPATH=a.owv, PYTHONDONTWRITEBYTECODE="1")  # nothing is written into the OWV folder, no __pycache__
     cmd = [a.python, "-m", "openwaveviewer.native.check", os.path.abspath(a.manifest),
            *[os.path.abspath(s) for s in a.samples], "--timeout", str(a.timeout)]
     try:

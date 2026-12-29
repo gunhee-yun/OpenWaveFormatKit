@@ -13,6 +13,9 @@
  * The template computes x as t0 + i * dt and reads each signal as one contiguous block. If your format stores its own x
  * values, or interleaves the signals, replace decode_range() and the block loop in owv_read(), and refuse (CORRUPT) any x
  * that is not finite or that decreases.
+ * Stored time steps (most circuit simulators): open reads only what says where the times are (counts, block offsets and sizes, a block's first
+ * time if a table holds it). owv_read() checks every time it decodes: finite, and not below the one before it, also the last one before the range
+ * and across blocks. A bad one is CORRUPT with x[] and y[] untouched, so decode into a buffer of your own and copy at the end.
  * The plugin id and file extension are NOT edited here: build.py passes them as -DFORMAT_ID and -DFORMAT_EXT, so
  * owv_get_info() always agrees with the manifest. Everything else (handles, error codes, UTF-8 paths,
  * struct_size checks, copy-out reads) is the contract of reader-spec.md and should stay as it is.
@@ -89,11 +92,16 @@ static int fail(int code, const char *fmt, ...) {
 }
 
 /* ---- little-endian decoding, independent of the host byte order ---- */
-static uint16_t le16(const uint8_t *p) { return (uint16_t)(p[0] | p[1] << 8); }
-static uint32_t le32(const uint8_t *p) { return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24; }
-static uint64_t le64(const uint8_t *p) { return (uint64_t)le32(p) | (uint64_t)le32(p + 4) << 32; }
-static double lef64(const uint8_t *p) { uint64_t u = le64(p); double d; memcpy(&d, &u, 8); return d; }
-static float lef32(const uint8_t *p) { uint32_t u = le32(p); float d; memcpy(&d, &u, 4); return d; }
+#if defined(__GNUC__)
+#define MAY_BE_UNUSED __attribute__((unused)) /* a format need not use every one */
+#else
+#define MAY_BE_UNUSED
+#endif
+MAY_BE_UNUSED static uint16_t le16(const uint8_t *p) { return (uint16_t)(p[0] | p[1] << 8); }
+MAY_BE_UNUSED static uint32_t le32(const uint8_t *p) { return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24; }
+MAY_BE_UNUSED static uint64_t le64(const uint8_t *p) { return (uint64_t)le32(p) | (uint64_t)le32(p + 4) << 32; }
+MAY_BE_UNUSED static double lef64(const uint8_t *p) { uint64_t u = le64(p); double d; memcpy(&d, &u, 8); return d; }
+MAY_BE_UNUSED static float lef32(const uint8_t *p) { uint32_t u = le32(p); float d; memcpy(&d, &u, 4); return d; }
 
 static FILE *open_utf8(const char *path) {
 #ifdef _WIN32

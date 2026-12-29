@@ -1062,6 +1062,39 @@ def _():
     return cmp("time,a\n0.0,1.800\n1.0,2.500\n", stream([(["a"], "", "linear", [0.0, 1.0], [1.8, 2.5])]))
 
 
+_U = stream([(["tb", "vin"], "V", "linear", T, RAMP), (["tb", "i"], "A", "linear", T, EDGE)])
+
+
+@case("a header 'name (unit)' with the reader's unit finds the signal and says so", 3, ("RESULT: CONSISTENT", "matched to #0 tb.vin without the unit (V)", "2 column(s)"))
+def _():
+    return cmp(csv_text([("tb.vin (V)", RAMP), ("tb/i (A)", EDGE)]), _U)
+
+
+@case("the values of a column matched that way are compared", 1, ("FAIL #0 tb.vin",))
+def _():
+    return cmp(csv_text([("tb.vin (V)", EDGE)]), _U)
+
+
+@case("another unit in the header than the reader's is not matched", 2, ("is no signal's name",), ("CONSISTENT",))
+def _():
+    return cmp(csv_text([("tb.vin (mV)", RAMP)]), _U)
+
+
+@case("a signal really called 'name (unit)' is that signal, the unit is not taken off", 3, ("CONSISTENT", "#1 a (V)"), ("without the unit",))
+def _():
+    return cmp(csv_text([("a (V)", EDGE)]), stream([(["a"], "V", "linear", T, RAMP), (["a (V)"], "V", "linear", T, EDGE)]))
+
+
+@case("a name that fits two signals once the unit is off is exit 2 and lists both", 2, ("fits 2 signals", "#0 a.b", "#1 a\\.b", "--map"), ("CONSISTENT", "DIFFERENT"))
+def _():
+    return cmp(csv_text([("a.b (V)", RAMP)]), stream([(["a", "b"], "V", "linear", T, RAMP), (["a.b"], "A", "linear", T, RAMP)]))
+
+
+@case("--signals that leaves such a column out is not stopped by it", 3, ("CONSISTENT",), ("fits 2 signals",))
+def _():
+    return cmp(csv_text([("a.b (V)", RAMP), ("c", RAMP)]), stream([(["a", "b"], "V", "linear", T, RAMP), (["a.b"], "V", "linear", T, RAMP), (["c"], "V", "linear", T, RAMP)]), "--signals", "c")
+
+
 @case("r6: compare.py --help prints the usage and exits 0", 0, ('compare.py',))
 def _():
     r = subprocess.run([sys.executable, "-I", COMPARE, "--help"], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
@@ -1485,7 +1518,7 @@ def _():
 
 
 # ---- r10 scope cut: names match exactly, no unit is read, a CSV on another time grid is not compared, --resampled is gone
-for head in ("v(a)", "a [V]", "a (V)", "A", "a_y", "top.a"):
+for head in ("v(a)", "a [V]", "a (mV)", "A", "a_y", "top.a"):  # "a (V)" with a reader in V is the signal a (tests above)
     @case(f"r10 cut: the header {head!r} is not the signal's name 'a': not compared, exit 2, never a difference", 2, ("not compared", "is no signal's name", "exit code 2"), ("DIFFERENT", "CONSISTENT"))
     def _(head=head):
         return cmp(tiny(yh=head), one())

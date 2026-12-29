@@ -54,7 +54,8 @@ from the original tool; no conversion is needed. It accepts:
   (`--x-scale 1e-9` for ns against a reader in s, `--y-scale 0.001` for mV against V). Nothing is converted without them.
 
 A column is matched to a reader signal only when its whole header is exactly the signal's full name (`a.b.c`) or slash name (`a/b/c`); case and spaces count, and nothing is read out of a header
-(`v(out)`, `out [mV]` and `out X` are not `out`). `--map "CSV HEADER=signal name"` or `--map "CSV HEADER=#index"` names the signal of one column (one `--map` per column).
+(`v(out)`, `out [mV]` and `out X` are not `out`). One ending is looked past: a header `name (unit)` that is no signal's whole name is matched to
+`name` when the unit is exactly the reader's unit of that one signal; a `note:` line says so. If two signals are called `name`, the run is exit 2. `--map "CSV HEADER=signal name"` or `--map "CSV HEADER=#index"` names the signal of one column (one `--map` per column).
 A column that fits no signal or more than one (text and blank columns included), a column of a signal without samples, an extra column and a column whose x values are not the reader's sample times are left out of the comparison and listed as
 `not compared: ...`; they are never a difference, and if no column is compared at all the run is exit 2 (`--signals a,b` names the columns to check). Two columns for one signal are both compared. A file that
 could be one shared x column or an x,y pair per signal is read as pairs only when every second column is named like the first x column
