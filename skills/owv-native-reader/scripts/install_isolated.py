@@ -113,6 +113,53 @@ def loaded_library(lib):
     return real, sha256(real)
 
 
+def shown(text):
+    """True when stdout has every letter of `text`: what console() would print as \\x.. is not part of any real name."""
+    try:
+        text.encode(sys.stdout.encoding or "ascii")
+        return True
+    except (UnicodeError, LookupError):
+        return False
+
+
+def runs(text):
+    """`text` cut into (printable, piece) runs."""
+    out = []
+    for c in text:
+        ok = shown(c)
+        if out and out[-1][0] == ok:
+            out[-1][1] += c
+        else:
+            out.append([ok, c])
+    return out
+
+
+def sh_word(path):
+    """One sh word that is `path`; a letter the output cannot show is written as the bytes of the file name."""
+    text = str(path)
+    if shown(text):
+        return shlex.quote(text)
+    return "".join(shlex.quote(piece) if ok else '"$(printf \'' + "".join("\\%03o" % b for b in os.fsencode(piece)) + '\')"'
+                   for ok, piece in runs(text))
+
+
+def ps_word(path):
+    """A PowerShell value that is `path`: single quotes (nothing inside is expanded), a letter the output cannot show as [char]."""
+    def quoted(piece):
+        return "'" + re.sub("(['\u2018\u2019\u201a\u201b])", r"\1\1", piece) + "'"  # PowerShell takes all of these as a single quote
+
+    parts = []
+    for ok, piece in runs(str(path)):
+        if ok:
+            parts.append(quoted(piece))
+            continue
+        units = piece.encode("utf-16-le", "surrogatepass")
+        parts += ["[char]0x%04X" % (units[i] | units[i + 1] << 8) for i in range(0, len(units), 2)]
+    if parts[0].startswith("["):
+        parts.insert(0, "''")  # a string first, so that + joins text
+    return parts[0] if len(parts) == 1 else "(" + " + ".join(parts) + ")"
+
+
 def main(argv=None):
     safeio.console()
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -217,15 +264,17 @@ def main(argv=None):
         if not ok:
             undo()
     home = target / "home"
+    if not shown(str(target)) or not shown(loaded[0]):
+        print(f"note: this output ({sys.stdout.encoding}) cannot show every letter of these paths: a \\x.., \\u.... or \\U........ in a path above stands for "
+              "one letter of the real name. The commands below spell it so that pasting them is right.\n")
     if os.name == "nt":
-        ps = lambda p: "'" + str(p).replace("'", "''") + "'"  # single quotes: PowerShell expands nothing inside them
         print("PowerShell, in a NEW window (variables apply to that window only):")
-        print(f"  $env:USERPROFILE = {ps(home)}; $env:APPDATA = {ps(home / 'AppData' / 'Roaming')}; $env:LOCALAPPDATA = {ps(home / 'AppData' / 'Local')}")
-        print(f"  $env:OPENWAVEVIEWER_PLUGIN_DIR = {ps(target / 'plugins')}")
+        print(f"  $env:USERPROFILE = {ps_word(home)}; $env:APPDATA = {ps_word(home / 'AppData' / 'Roaming')}; $env:LOCALAPPDATA = {ps_word(home / 'AppData' / 'Local')}")
+        print(f"  $env:OPENWAVEVIEWER_PLUGIN_DIR = {ps_word(target / 'plugins')}")
     else:
         print("sh, in a NEW shell (variables apply to that shell only):")
-        print(f"  export HOME={shlex.quote(str(home))} XDG_CONFIG_HOME={shlex.quote(str(home / '.config'))}")
-        print(f"  export OPENWAVEVIEWER_PLUGIN_DIR={shlex.quote(str(target / 'plugins'))}")
+        print(f"  export HOME={sh_word(home)} XDG_CONFIG_HOME={sh_word(home / '.config')}")
+        print(f"  export OPENWAVEVIEWER_PLUGIN_DIR={sh_word(target / 'plugins')}")
     print("then start OWV from that same window. Approve the reader yourself in Settings > Reader Manager (newer OWV versions hold it until you do; "
           "Refresh there finds it without a restart), then open a file with the plugin's extension.")
     print("Remove everything again by deleting the scratch folder.")

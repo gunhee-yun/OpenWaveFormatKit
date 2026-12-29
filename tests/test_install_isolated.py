@@ -93,6 +93,24 @@ def main():
         rc, o = run(build, "--id", "demo", "--target", t0)
         case("a target that already holds plugins is refused with a list of what is there, and nothing in it changes",
              rc != 0 and "not empty" in o and "plugins" in o and tree(t0) == before and [open(f, "rb").read() for f in before] == stamp, o)
+        # a folder with a letter the output's code page does not have (a pipe on Korean Windows is cp949): what is printed must paste
+        t = os.path.join(tmp, "scratch-caf\u00e9 \U0001f600 it's \u2019q")
+        r = subprocess.run([sys.executable, SCRIPT, build, "--id", "demo", "--target", t], capture_output=True, env=dict(env, PYTHONIOENCODING="cp949", PYTHONUTF8="0"), timeout=60)
+        o = r.stdout.decode("cp949", "replace")
+        lines = [ln.strip() for ln in o.splitlines() if ln.startswith(("  $env:", "  export "))]
+        want = os.path.join(os.path.realpath(t), "plugins")
+        if os.name == "nt":
+            show = "; [int[]][char[]]$env:OPENWAVEVIEWER_PLUGIN_DIR -join ','"
+            p = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", "; ".join(lines) + show], capture_output=True, text=True, timeout=60)
+            units = want.encode("utf-16-le")
+            got_ok = p.stdout.strip() == ",".join(str(units[i] | units[i + 1] << 8) for i in range(0, len(units), 2))
+        else:
+            p = subprocess.run(["sh", "-c", "\n".join(lines) + "\nprintf %s \"$OPENWAVEVIEWER_PLUGIN_DIR\""], capture_output=True, timeout=60)
+            got_ok = p.stdout == os.fsencode(want)
+        case("on a cp949 pipe the printed commands still name the real folder when pasted", r.returncode == 0 and len(lines) == 2 + (os.name == "nt") and got_ok,
+             o + str(p.stdout))
+        case("and the output says what a \\x or \\u in a printed path stands for", "cannot show" in o, o)
+
         t = target()
         rc, o = run(fake, "--id", "demo", "--target", t)
         case("a library that cannot be loaded is not reported as verified (exit 1)", rc == 1 and "NOT VERIFIED" in o and "verified:" not in o, o)
