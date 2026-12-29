@@ -14,7 +14,7 @@ import struct
 import sys
 import zlib
 
-CHUNK = 48       # payload bytes per chunk before compression
+CHUNK = 47       # payload bytes per chunk before compression; not a multiple of 12 bits, so values are cut at the borders
 DT, STEP = 1e-9, 0.001   # seconds per point, volts per code
 BITS = 12
 

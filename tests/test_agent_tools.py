@@ -184,20 +184,28 @@ def main():
     head = 24 + 1 + len("top/n0")
     d = open(os.path.join(tmp, "s8.owpk"), "rb").read()[head + 2:-2]
     case("OWPK: the bit search finds a known value every 12 bits", set(range(0, 96, 12)) <= set(ns["bit_find"](d, 1365, 12)), ns["bit_find"](d, 1365, 12))
-    d = make("long.owpk", "--signals", "1", "--value", "1365", "--points", "100")[head:-2]
-    joined, at = b"", 0
+    d = make("long.owpk", "--signals", "1", "--points", "100")[head:-2]
+    parts, at = [], 0
     while at < len(d):
         size = struct.unpack_from("<H", d, at)[0]
-        joined += d[at + 2:at + 2 + size]
+        parts.append(d[at + 2:at + 2 + size])
         at += 2 + size
-    want = set(range(0, 1200, 12))
-    case("OWPK: a value crosses a chunk border, so all are found only after joining the chunks", want <= set(ns["bit_find"](joined, 1365, 12))
-         and not want <= set(ns["bit_find"](d[2:], 1365, 12)), len(joined))
+
+    def codes_of(raw):
+        n = int.from_bytes(raw, "little")
+        return [((n >> 12 * k & 4095) ^ 2048) - 2048 for k in range(len(raw) * 8 // 12)]
+
+    want = [p * 7 % 4096 - 2048 for p in range(100)]  # signal 0 of the generator's formula
+    cut = [8 * sum(map(len, parts[:k])) for k in range(1, len(parts))]
+    case("OWPK: at least one value lies across a chunk border", len(parts) > 1 and any(c % 12 for c in cut), cut)
+    alone = [c for piece in parts for c in codes_of(piece)]
+    case("OWPK: chunk by chunk gives wrong values, the joined chunks give the right ones", alone[:31] == want[:31] and alone[:len(want)] != want
+         and codes_of(b"".join(parts))[:100] == want, alone[28:36])
     d = make("z.owpk", "--points", "1000", "--compress")
     plain = make("plain.owpk", "--points", "1000")
     streams = b"".join(o for _, w, o in ns["zlib_streams"](d) if w == 15)
     start = 24 + 3 * 7
-    case("OWPK: the codec search opens the compressed chunks", streams.startswith(plain[start + 2:start + 50]) and len(streams) == 4500, (len(streams), len(d)))
+    case("OWPK: the codec search opens the compressed chunks", streams.startswith(plain[start + 2:start + 49]) and len(streams) == 4500, (len(streams), len(d)))
     case("OWPK: an unfinished file lacks the empty last chunk", make("u.owpk", "--unfinished") + b"\0\0" == make("f.owpk"), "")
 
     codes = []
