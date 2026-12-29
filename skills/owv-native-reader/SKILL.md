@@ -59,7 +59,7 @@ python <skills>/owv-native-reader/scripts/check_package.py build/ID.owvplugin.zi
   Exit 0 and the lines `built ...`, `manifest ...` and `package ...` mean success. Exit 2 with a message means the compiler named by `--cc` cannot run.
 - `dump.py`: reads the library and one input file, writes `--out` (a new file, never the input or the library). Exit 0 and no output means success. Exit 3: the reader
   refused the file, the error record is in `--out`. Exit 4: nothing was written. Exit 2: bad usage or missing input.
-  `--signal`, `--x-from` and `--x-to` print only that part, with the time for open, signal list and reads and the peak memory: use it while debugging and
+  `--signal`, `--x-from` and `--x-to` print only that part, with the time for open, signal list and reads and the peak memory (with `--out`, of each of the two processes): use it while debugging and
   on large files. `compare.py` refuses such a view; compare a full dump.
 - `check.py`: needs an OWV source tree (`--owv`). Pass only valid sample files; the checker builds its own damaged variants.
 - `install_isolated.py`: the target folder must be new or empty.

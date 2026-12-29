@@ -229,6 +229,13 @@ def main():
     rc, out, err = run(DUMP, lib, BASIC, "--stats", "--out", act)
     case("--stats on a full dump prints the figures and the dump still matches", rc == 0 and "peak memory" in err and run(COMPARE, EXPECTED, act)[0] == 0, (rc, err))
 
+    # peak memory of the whole run: with --out two processes work, and the one that puts the file in place must not hold the dump
+    big = write(os.path.join(tmp, "large.owsy"), owsy(["a", "b", "c", "d", "e"], 400000))  # the output is about 50 MB
+    rc, out, err = run(DUMP, lib, big, "--max-data", "1000000", "--stats", "--out", os.path.join(tmp, "large.jsonl"))
+    peaks = [float(x) for x in re.findall(r"peak memory(?: of the \S+ process)? ([\d.]+) MiB", err)]
+    case("--stats with --out prints the peak memory of both processes", rc == 0 and len(peaks) == 2 and "reading process" in err and "writing process" in err, (rc, err))
+    case("the writing process does not read the whole dump into memory", len(peaks) == 2 and peaks[1] < 60, (rc, err))
+
     # largest differences
     rc, out, err = run(COMPARE, EXPECTED, act)
     case("a MATCH also prints the largest difference", rc == 0 and "largest difference: x 0.0, y 0.0;" in out, out)

@@ -17,7 +17,8 @@ not the signal's name: its line has "shortened": true, and a note on stderr says
 with the list to choose from), --x-from and --x-to print a VIEW: only those signals and that x range
 (both ends included), found by binary search on x, at most --max-data points each. A view is not a dump: compare.py
 refuses it. A view, and --stats on a full dump, also print on stderr the time taken by open, the signal list and the
-reads, and the peak memory of the reading process (Python included).
+reads, and the peak memory of the reading process (Python included); with --out also that of the second process, which
+writes: both run at once.
 
 --out FILE writes the JSONL as UTF-8 with LF line ends on every system. Prefer it to shell redirection: Windows
 PowerShell 5.1 writes UTF-16 with ">" and Python uses the console code page for redirected output, either of
@@ -159,10 +160,13 @@ def peak_memory():
         return None
 
 
+def mib(mem):
+    return "unknown" if mem is None else "%.1f MiB" % (mem / 2 ** 20)
+
+
 def print_stats(spent):
-    mem = peak_memory()
     print(f"dump: open {spent['open']:.3f} s, signal list {spent['list']:.3f} s, reads {spent['read']:.3f} s, "
-          f"peak memory {'unknown' if mem is None else '%.1f MiB' % (mem / 2 ** 20)} (the reading process, Python included)", file=sys.stderr)
+          f"peak memory {mib(peak_memory())} (the reading process, Python included)", file=sys.stderr)
 
 
 def declare(lib):
@@ -273,8 +277,10 @@ def run_checked(a):
 
 
 def last_line(path):
+    """The last line of the dump when it is short, as an error record is. Only the end is read: a dump can be gigabytes."""
     try:
         with open(path, "rb") as f:
+            f.seek(max(0, os.fstat(f.fileno()).st_size - (1 << 16)))
             lines = f.read().splitlines()
         return lines[-1].decode("utf-8", "replace").replace(',"written_by_check":"' + ZEROS + '"', "") if lines else ""
     except OSError:
@@ -333,6 +339,9 @@ def to_file(a):
             return EXIT_USAGE
         if rc == EXIT_RECORD:
             print(f"dump: the plugin refused the file (exit {EXIT_RECORD}); {a.out} now holds that error record{err}", file=sys.stderr)
+        elif a.stats or a.signal or a.x_from is not None or a.x_to is not None:  # the child has printed its own figure
+            print(f"dump: peak memory of the writing process {mib(peak_memory())} (it waits for the reading process and puts the file in place; "
+                  "both run at once, so the run needs at most the two figures together)", file=sys.stderr)
         return rc
 
 
