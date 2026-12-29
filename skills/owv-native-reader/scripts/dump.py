@@ -207,6 +207,9 @@ def main(argv=None):
     MIDWAY.clear()
     ERROR.clear()
     safeio.console()
+    if any(v is not None and v != v for v in (a.x_from, a.x_to)):
+        print("dump: --x-from and --x-to need a number, not nan", file=sys.stderr)
+        return EXIT_USAGE
     if not os.path.isfile(a.file):
         print(f"dump: the input {a.file} is not an existing file; nothing was written", file=sys.stderr)
         return EXIT_USAGE

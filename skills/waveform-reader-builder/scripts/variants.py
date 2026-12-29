@@ -27,6 +27,9 @@ def main(argv=None):
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--max-total", type=int, default=2 ** 30, help="refuse to write more than this many bytes (default 1 GiB)")
     a = ap.parse_args(argv)
+    if a.flips < 0:
+        print("variants: --flips is 0 or more", file=sys.stderr)
+        return 2
     try:
         with open(a.file, "rb") as f:
             size = os.fstat(f.fileno()).st_size
@@ -38,7 +41,7 @@ def main(argv=None):
             if bad:
                 print(f"variants: {bad[0]} is not an offset inside the {size} bytes of the input", file=sys.stderr)
                 return 2
-            total = sum(cuts) + (3 + len(a.change) + max(a.flips, 0)) * (size + 64)
+            total = sum(cuts) + (3 + len(a.change) + a.flips) * (size + 64)
             if total > a.max_total:
                 print(f"variants: the copies would take about {total} bytes, more than --max-total {a.max_total}; use a smaller file or fewer --flips", file=sys.stderr)
                 return 2
@@ -69,7 +72,7 @@ def main(argv=None):
         for off in sorted(set(a.change)):
             put(f"change-{off}", inverted(off, 0xFF))
         rng = random.Random(a.seed)
-        places = rng.sample(range(8 * len(data)), min(max(a.flips, 0), 8 * len(data)))
+        places = rng.sample(range(8 * len(data)), min(a.flips, 8 * len(data)))
         for p in sorted(places):
             put(f"flip-{p // 8}-{p % 8}", inverted(p // 8, 1 << (p % 8)))
     except OSError as e:

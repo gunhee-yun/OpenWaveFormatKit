@@ -61,6 +61,9 @@ def main(argv=None):
     if not (0 <= a.points <= 10 ** 6 and 1 <= a.signals <= 1000):
         print("gen_packed: --points 0..1000000, --signals 1..1000", file=sys.stderr)
         return 2
+    if a.value is not None and not -2048 <= a.value <= 2047:  # 12 bits: a wider value would be stored as another one
+        print("gen_packed: --value -2048..2047", file=sys.stderr)
+        return 2
     data, csv = build(a.points, a.signals, a.value, a.compress, a.long_name, a.unfinished)
     try:
         for path, content in ((a.out, data), (a.out + ".csv", csv.encode())):

@@ -200,6 +200,17 @@ def main():
     case("OWPK: the codec search opens the compressed chunks", streams.startswith(plain[start + 2:start + 50]) and len(streams) == 4500, (len(streams), len(d)))
     case("OWPK: an unfinished file lacks the empty last chunk", make("u.owpk", "--unfinished") + b"\0\0" == make("f.owpk"), "")
 
+    codes = []
+    for v in ("2048", "-2049", "4096"):
+        path = os.path.join(tmp, f"v{v}.owpk")
+        codes.append((run(gen, path, f"--value={v}")[0], os.path.exists(path) or os.path.exists(path + ".csv")))
+    case("OWPK: a value that does not fit 12 bits is exit 2 before a file is written", codes == [(2, False)] * 3, codes)
+    ends = [run(gen, os.path.join(tmp, f"e{v}.owpk"), f"--value={v}", "--points", "1")[0] for v in ("-2048", "2047")]
+    case("OWPK: both ends of the range are written", ends == [0, 0], ends)
+    rc, out, err = run(VARIANTS, BASIC, os.path.join(tmp, "neg"), "--flips", "-1")
+    rc2, out2, err2 = run(DUMP, lib, BASIC, "--x-from", "nan")
+    case("a negative --flips and a nan range end are refused", (rc, rc2) == (2, 2) and not os.path.exists(os.path.join(tmp, "neg")) and not out2, (rc, rc2, err, err2))
+
     print(f"\n{sum(results)}/{len(results)} passed")
     return 0 if all(results) else 1
 
