@@ -13,7 +13,8 @@ that output plus a short summary. The checker loads your library; run it only on
 
 What a pass means: the plugin follows the ABI contract (codes, struct sizes, copy-out, splitting reads, names,
 clean handling of truncated and bit-flipped copies of the samples you pass). It does NOT mean the values are right for the format:
-compare them yourself (compare.py). Exit code: 0 = no failing check, 1 = failing checks, 2 = could not run.
+compare them yourself (compare.py). It loads the library itself, so it needs no approval, and a pass approves nothing: in OWV the person
+still approves the reader in Settings > Reader Manager. Exit code: 0 = no failing check, 1 = failing checks, 2 = could not run.
 """
 import argparse
 import os

@@ -108,7 +108,7 @@ reads samples in ranges.
 - `dump.py` runs the library in a child process, so a reader that crashes leaves no file behind. It prints canonical JSONL. `--signal`, `--x-from` and
   `--x-to` print a view of one part instead, with times and peak memory; `compare.py` does not take a view.
 - An OWV install goes only into a scratch folder: `install_isolated.py` copies the library and manifest to `<target>/plugins/<id>/`, loads it from there and
-  prints the environment variables for a new terminal window. See `skills/owv-native-reader/references/install-isolated.md`.
+  prints the environment variables for a new terminal window. Newer OWV versions then load it only after the person approves it in Settings > Reader Manager. See `skills/owv-native-reader/references/install-isolated.md`.
 
 ## More results to try
 

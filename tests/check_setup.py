@@ -188,9 +188,12 @@ def main():
 
 
 def owv_part(a, tmp, lib, manifest, out_dir, want, plugin_msgs):
+    checker_home = os.path.join(tmp, "checker-home")  # OWV's checker writes a log under the home folder when something is wrong
+    os.makedirs(checker_home)
+    checker_env = throwaway_env(a.owv, checker_home)
     cmd = [CHECK, manifest, os.path.join(SAMPLE, "basic.owsy"), os.path.join(SAMPLE, "chunked.owsy"),
            os.path.join(SAMPLE, "empty.owsy"), "--owv", a.owv, "--python", a.python]
-    rc, o = run(*cmd)
+    rc, o = run(*cmd, env=checker_env)
     last = [ln for ln in o.splitlines() if ln.startswith("summary")]
     check("OWV's plugin checker finds nothing wrong with the example reader" + (f" ({last[0][9:]})" if last else ""), rc == 0, o[-600:])
 
@@ -199,20 +202,22 @@ def owv_part(a, tmp, lib, manifest, out_dir, want, plugin_msgs):
     rc, o = run(BUILD, TEMPLATE, "--id", "myfmt", "--ext", ".myf", "--out", new_dir)
     sample = os.path.join(tmp, "file.myf")
     shutil.copy(os.path.join(SAMPLE, "basic.owsy"), sample)
-    rc2, o2 = run(CHECK, os.path.join(new_dir, "myfmt.owvplugin.json"), sample, "--owv", a.owv, "--python", a.python)
+    rc2, o2 = run(CHECK, os.path.join(new_dir, "myfmt.owvplugin.json"), sample, "--owv", a.owv, "--python", a.python, env=checker_env)
     check("OWV's plugin checker also passes a reader built under a new name and extension (myfmt, .myf)", rc == 0 and rc2 == 0, o + o2[-500:])
 
     scratch = os.path.join(tmp, "scratch")
     rc, o = run(INSTALL, out_dir, "--id", "owsy", "--target", scratch)
     check("The reader installs into a separate test folder", rc == 0, o)
-    env = dict(os.environ, PYTHONPATH=a.owv, OPENWAVEVIEWER_PLUGIN_DIR=os.path.join(scratch, "plugins"),
-               USERPROFILE=os.path.join(scratch, "home"), HOME=os.path.join(scratch, "home"),
-               APPDATA=os.path.join(scratch, "home", "AppData", "Roaming"),
-               LOCALAPPDATA=os.path.join(scratch, "home", "AppData", "Local"))
+    home = os.path.join(scratch, "home")
+    os.makedirs(home, exist_ok=True)
+    with open(os.path.join(home, "owfk-throwaway"), "w") as fh:  # host_dump.py opens OWV nowhere else
+        fh.write("made by check_setup.py\n")
+    env = throwaway_env(a.owv, home, OPENWAVEVIEWER_PLUGIN_DIR=os.path.join(scratch, "plugins"))
+    installed = os.path.join(scratch, "plugins", "owsy", "owsy.owvplugin.json")  # the one reader that is approved
 
     def host(path):
-        r = subprocess.run([a.python, HOSTDUMP, path], capture_output=True, text=True, encoding="utf-8", errors="replace",
-                           env=dict(env, PYTHONPATH=a.owv))
+        r = subprocess.run([a.python, HOSTDUMP, path, "--approve", installed], capture_output=True, text=True,
+                           encoding="utf-8", errors="replace", env=env)
         return r.returncode, r.stdout + r.stderr[-400:]
 
     for f, exp in (("basic", "basic"), ("chunked", "basic"), ("empty", "empty")):
@@ -221,7 +226,7 @@ def owv_part(a, tmp, lib, manifest, out_dir, want, plugin_msgs):
         with open(act, "w", encoding="utf-8", newline="\n") as fh:
             fh.write(o)
         rc2, o2 = run(COMPARE, os.path.join(SAMPLE, exp + ".expected.jsonl"), act)
-        check(f"OWV opens {f}.owsy through the installed reader and the values match", rc == 0 and rc2 == 0, o2)
+        check(f"OWV opens {f}.owsy through the installed reader and the values match", rc == 0 and rc2 == 0, o if rc == 2 else o2)
     bad_ones = []
     for n in sorted(want):
         rc, o = host(os.path.join(SAMPLE, "bad", n))
@@ -232,6 +237,16 @@ def owv_part(a, tmp, lib, manifest, out_dir, want, plugin_msgs):
         if rc != 3 or not refused_cleanly(msg, plugin_msgs.get(n, "")):
             bad_ones.append(f"{n}: rc={rc} {msg[:150]}")
     check(f"OWV refuses all {len(want)} damaged sample files with the reader's own message (no crash)", not bad_ones, "\n".join(bad_ones))
+
+
+def throwaway_env(owv, home, **more):
+    """The environment for every run of OWV's code: a home of this run only, and none of your OWV settings."""
+    env = {k: v for k, v in os.environ.items() if not k.upper().startswith(("OWV_", "OPENWAVEVIEWER_"))}
+    env.update(PYTHONPATH=owv, HOME=home, USERPROFILE=home, XDG_CONFIG_HOME=os.path.join(home, ".config"),
+               XDG_CACHE_HOME=os.path.join(home, ".cache"), XDG_DATA_HOME=os.path.join(home, ".local", "share"),
+               APPDATA=os.path.join(home, "AppData", "Roaming"), LOCALAPPDATA=os.path.join(home, "AppData", "Local"),
+               OWFK_REAL_HOME=os.path.expanduser("~"), **more)
+    return env
 
 
 def finish(owv=False):

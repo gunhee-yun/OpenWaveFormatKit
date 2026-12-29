@@ -226,7 +226,8 @@ def main(argv=None):
         print("sh, in a NEW shell (variables apply to that shell only):")
         print(f"  export HOME={shlex.quote(str(home))} XDG_CONFIG_HOME={shlex.quote(str(home / '.config'))}")
         print(f"  export OPENWAVEVIEWER_PLUGIN_DIR={shlex.quote(str(target / 'plugins'))}")
-    print("then start OWV from that same window and open a file with the plugin's extension.")
+    print("then start OWV from that same window. Approve the reader yourself in Settings > Reader Manager (newer OWV versions hold it until you do; "
+          "Refresh there finds it without a restart), then open a file with the plugin's extension.")
     print("Remove everything again by deleting the scratch folder.")
     return 0
 

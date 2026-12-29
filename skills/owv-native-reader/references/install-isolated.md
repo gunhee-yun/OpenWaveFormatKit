@@ -21,8 +21,9 @@ For a test run that leaves the real profile alone:
 3. Open a **new** terminal window and set the variables the script prints (Windows: `USERPROFILE`, `APPDATA`,
    `LOCALAPPDATA`, `OPENWAVEVIEWER_PLUGIN_DIR`; Linux: `HOME`, `XDG_CONFIG_HOME`, `OPENWAVEVIEWER_PLUGIN_DIR`).
    They apply to that window only.
-4. Start OWV from that window (as the OWV README says) and open a file with your extension. A plugin is loaded the
-   first time such a file is opened.
+4. Start OWV from that window (as the OWV README says). Newer OWV versions list the reader as waiting: **you** approve it in
+   Settings > Reader Manager (**Refresh** there finds a reader copied in while OWV runs; no restart). An agent never approves in your place.
+   Then open a file with your extension.
 5. Done: close the window and delete the scratch folder.
 
 Why this isolates: OWV reads plugin folders from `OPENWAVEVIEWER_PLUGIN_DIR` first, then `plugins/` next to the program,

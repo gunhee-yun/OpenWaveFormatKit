@@ -103,7 +103,8 @@ python <skills>/owv-native-reader/scripts/check_package.py build/ID.owvplugin.zi
    pick `build/<id>.owvplugin.zip` (or the manifest next to the library) and approve it. It stays installed after a restart. To replace it: raise
    `--version`, rebuild, import again (OWV asks again). To remove it: Revoke approval. To go back: Revert to previous or Use bundled.
    Never approve or import for the user.
-   Developer option, if the user agreed: install into an isolated directory and open the file in OWV (`references/install-isolated.md`).
+   Developer option, if the user agreed: install into an isolated directory (`references/install-isolated.md`). The reader then waits in
+   Settings > Reader Manager until the user approves it there (newer OWV versions; Refresh finds it without a restart).
 7. Damaged files must give an `error` line.
    - Dump each damaged file to its own new `--out` name. On a new name the error record is written there and the exit code is 3. The record names
      the input and the library that refused it (`name`, `sha256`).

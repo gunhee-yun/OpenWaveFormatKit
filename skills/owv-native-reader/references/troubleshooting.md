@@ -17,6 +17,7 @@ Format: **symptom -> hypothesis -> local check -> fix / acceptance.** Examples u
 | Symptom | Hypothesis | Local check | Fix / acceptance |
 |---|---|---|---|
 | OWV says "unrecognized waveform format" | Plugin not in a scanned folder, or extension differs | The message lists the folders read; check the plugin folder contains manifest **and** library; extensions are lower case with a dot | Put both in `<plugins>/<id>/`. Acceptance: the file opens |
+| OWV says the reader is waiting for approval in the Reader Manager | Newer OWV versions do not load a reader from a plugin folder until the person says yes | Settings > Reader Manager shows it as waiting | The person approves it there (Refresh finds a newly copied one without a restart); an agent never does |
 | Works in your shell, not in the viewer | Environment variables were set in another window | `echo $env:OPENWAVEVIEWER_PLUGIN_DIR` (PowerShell) / `echo $OPENWAVEVIEWER_PLUGIN_DIR` in the window that starts OWV | Start OWV from the window that has the variables (`install-isolated.md`) |
 | Your real plugins show up in the "isolated" run | The profile variables were not set (OWV still reads the real home) | In the window: `echo $env:USERPROFILE` / `$HOME` must be the scratch `home` | Set them before starting OWV; never copy into the real folder to "make it work" |
 | Plugin switched off after crashes | OWV disables a plugin after 3 failures per session | Restart OWV; reproduce with `dump.py` outside OWV to see the crash | Fix the crash (usually an unchecked count or offset) |

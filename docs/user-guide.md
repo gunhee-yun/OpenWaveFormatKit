@@ -296,7 +296,7 @@ python .claude/skills/owv-native-reader/scripts/install_isolated.py build --id o
 ```
 
 2. The script copies the library to `try-owv/plugins/owsy/`, loads it from there and prints `verified: the library loaded is ...` with its SHA-256. Then it prints the environment variables to set. Set them in a new terminal window.
-3. In that same window go to your OWV folder and start OWV with the Python that has OWV's requirements installed, and open the sample file: `python -m openwaveviewer <full path of owsy-demo>/basic.owsy`. You should see five signals on a time axis from 0 to 199 ns. Delete `try-owv` when you are done.
+3. In that same window go to your OWV folder and start OWV with the Python that has OWV's requirements installed, with `python -m openwaveviewer`. Newer OWV versions hold a reader found in a plugin folder until you approve it yourself in Settings > Reader Manager (**Refresh** there finds it without a restart); then open `<full path of owsy-demo>/basic.owsy`. You should see five signals on a time axis from 0 to 199 ns. Delete `try-owv` when you are done.
 
 Tested only with OWV and the sample format. Later plugin interface versions may differ. If you have the OWV source folder, `check.py` runs OWV's conformance checker on the plugin (see the owv-native-reader skill).
 
