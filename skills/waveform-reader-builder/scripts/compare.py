@@ -661,13 +661,14 @@ def match_columns(cols, sigs, maps):
         if k in forced:
             out.append((c, forced[k]))
             continue
-        cand = signals_named(c["label"], sigs, by_index=False)  # the whole header, exactly: nothing is read out of it
+        # the whole header, exactly: nothing is read out of it. It does not say whether it is escaped, so no form wins over another here
+        cand = [s for s in sigs if c["label"] in (esc_name(s["name"]), full_name(s), slash_name(s))]
         if len(cand) == 1:
             out.append((c, cand[0]))
             continue
         out.append((c, None))
         if cand:
-            problems.append(f"column {c['label']!r} fits {len(cand)} signals: {', '.join(desc(s) for s in cand)}; choose one with --map \"{c['label']}=#<index>\"")
+            problems.append(f"column {c['label']!r} fits {len(cand)} signals: {', '.join(desc(s) for s in cand)}; a header does not say whether it is escaped: write it as the escaped name (a \".\" inside a component as \"\\.\"), or choose one with --map \"{c['label']}=#<index>\"")
         else:
             problems.append(f"column {c['label']!r} is no signal's name; signals: " + ", ".join(desc(x) for x in sigs[:15]) + f"; use --map \"{c['label']}=<signal name or #index>\"")
     return out, problems

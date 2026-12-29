@@ -337,9 +337,19 @@ def _():
     return cmp("time,a.b.c\n0.000,1.000\n1.000,1.000\n", stream(_SPLIT, axis_unit=""))
 
 
-@case("a header that is one signal's escaped name is that signal, not another's plain form", 1, ('FAIL #0 a.b',))
+@case("a header does not say whether it is escaped: a.b fits a/b and the literal a.b and is refused", 2, ('fits 2 signals: #0 a.b, #1 a\\.b', 'does not say whether it is escaped', '--map', '#<index>'), ('CONSISTENT', 'FAIL'))
 def _():
     return cmp("time,a.b\n0.000,1.000\n1.000,1.000\n", stream(_NAMES, axis_unit=""))
+
+
+@case("the escaped spelling of the header settles it", 3, ('#1 a\\.b', 'CONSISTENT'))
+def _():
+    return cmp("time,a\\.b\n0.000,1.000\n1.000,1.000\n", stream(_NAMES, axis_unit=""))
+
+
+@case("--map with the escaped name of the other signal is that signal", 1, ('FAIL #0 a.b',))
+def _():
+    return cmp("time,a.b\n0.000,1.000\n1.000,1.000\n", stream(_NAMES, axis_unit=""), "--map", "a.b=a.b")
 
 
 @case("--signals with a name that fits two signals is refused also when only one has a column", 2, ('--signals', 'fits 2 signals'))
