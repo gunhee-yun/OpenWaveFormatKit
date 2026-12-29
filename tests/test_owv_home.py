@@ -112,7 +112,7 @@ def main():
         env.pop("OWFK_OWV")
         r = subprocess.run([sys.executable, os.path.join(TESTS, "check_setup.py"), "--owv", os.path.abspath(owv), "--python",
                             os.environ.get("OWFK_PYTHON", sys.executable)], capture_output=True, text=True, env=env, errors="replace")
-        case("check_setup.py --owv passes with the stand-in as the person's home", r.returncode == 0 and "READY: all 25" in r.stdout, r.stdout + r.stderr)
+        case("check_setup.py --owv passes with the stand-in as the person's home", r.returncode == 0 and "READY: all " in r.stdout and "FAIL  " not in r.stdout, r.stdout + r.stderr)  # the count differs by system
         after = snapshot(real)
         case("and it leaves that home exactly as it was", after == before, sorted(set(after.items()) ^ set(before.items()))[:8])
 
