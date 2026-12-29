@@ -37,6 +37,8 @@ PROBE = os.path.join(SK, "waveform-format-analysis", "scripts", "probe.py")
 TEMPLATE = os.path.join(SK, "owv-native-reader", "assets", "reader_template.c")
 TESTS = os.path.dirname(os.path.abspath(__file__))
 HOSTDUMP = os.path.join(TESTS, "host_dump.py")
+sys.path.insert(0, TESTS)
+from owfk_ps import powershell_env  # noqa: E402
 
 results = []
 skipped = []
@@ -237,15 +239,6 @@ def owv_part(a, tmp, lib, manifest, out_dir, want, plugin_msgs):
         if rc != 3 or not refused_cleanly(msg, plugin_msgs.get(n, "")):
             bad_ones.append(f"{n}: rc={rc} {msg[:150]}")
     check(f"OWV refuses all {len(want)} damaged sample files with the reader's own message (no crash)", not bad_ones, "\n".join(bad_ones))
-
-
-def powershell_env(tmp):
-    """PowerShell makes folders such as AppData\\Roaming in the home it is given: give it one that goes with this run."""
-    home = os.path.join(tmp, "powershell-home")
-    local, roaming = os.path.join(home, "AppData", "Local"), os.path.join(home, "AppData", "Roaming")
-    os.makedirs(local, exist_ok=True)
-    os.makedirs(roaming, exist_ok=True)
-    return dict(os.environ, HOME=home, USERPROFILE=home, APPDATA=roaming, LOCALAPPDATA=local)
 
 
 def throwaway_env(owv, home, **more):

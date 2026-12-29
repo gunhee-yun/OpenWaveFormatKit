@@ -19,6 +19,8 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 KIT = os.environ.get("OWFK_KIT") or os.path.dirname(HERE)
 SCRIPT = os.environ.get("OWFK_INSTALL") or os.path.join(os.path.dirname(HERE), "skills", "owv-native-reader", "scripts", "install_isolated.py")
+sys.path.insert(0, HERE)
+from owfk_ps import powershell_env  # noqa: E402
 
 
 def link(src, dst):
@@ -98,17 +100,22 @@ def main():
         r = subprocess.run([sys.executable, SCRIPT, build, "--id", "demo", "--target", t], capture_output=True, env=dict(env, PYTHONIOENCODING="cp949", PYTHONUTF8="0"), timeout=60)
         o = r.stdout.decode("cp949", "replace")
         lines = [ln.strip() for ln in o.splitlines() if ln.startswith(("  $env:", "  export "))]
-        want = os.path.join(os.path.realpath(t), "plugins")
+        base = os.path.realpath(t)
+        home_t = os.path.join(base, "home")
         if os.name == "nt":
-            show = "; [int[]][char[]]$env:OPENWAVEVIEWER_PLUGIN_DIR -join ','"
-            p = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", "; ".join(lines) + show], capture_output=True, text=True, timeout=60)
+            names = ("USERPROFILE", "APPDATA", "LOCALAPPDATA", "OPENWAVEVIEWER_PLUGIN_DIR")
+            want = "|".join((home_t, os.path.join(home_t, "AppData", "Roaming"), os.path.join(home_t, "AppData", "Local"), os.path.join(base, "plugins")))
+            show = "; [int[]][char[]]((" + ", ".join("$env:" + n for n in names) + ") -join '|') -join ','"
+            p = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", "; ".join(lines) + show], capture_output=True, text=True,
+                               timeout=60, env=powershell_env(tmp))
             units = want.encode("utf-16-le")
             got_ok = p.stdout.strip() == ",".join(str(units[i] | units[i + 1] << 8) for i in range(0, len(units), 2))
         else:
-            p = subprocess.run(["sh", "-c", "\n".join(lines) + "\nprintf %s \"$OPENWAVEVIEWER_PLUGIN_DIR\""], capture_output=True, timeout=60)
+            want = "|".join((home_t, os.path.join(home_t, ".config"), os.path.join(base, "plugins")))
+            show = "\nprintf '%s|%s|%s' \"$HOME\" \"$XDG_CONFIG_HOME\" \"$OPENWAVEVIEWER_PLUGIN_DIR\""
+            p = subprocess.run(["sh", "-c", "\n".join(lines) + show], capture_output=True, timeout=60)
             got_ok = p.stdout == os.fsencode(want)
-        case("on a cp949 pipe the printed commands still name the real folder when pasted", r.returncode == 0 and len(lines) == 2 + (os.name == "nt") and got_ok,
-             o + str(p.stdout))
+        case("on a cp949 pipe the printed commands still name the real folder when pasted", r.returncode == 0 and got_ok, o + str(p.stdout))
         case("and the output says what a \\x or \\u in a printed path stands for", "cannot show" in o, o)
 
         t = target()

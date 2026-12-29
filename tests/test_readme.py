@@ -24,6 +24,8 @@ TESTS = os.path.dirname(os.path.abspath(__file__))
 KIT = os.environ.get("OWFK_KIT") or os.path.dirname(TESTS)
 SK = os.path.join(KIT, "skills")
 SAMPLE = os.path.join(KIT, "examples", "synth", "sample")
+sys.path.insert(0, TESTS)
+from owfk_ps import powershell_env  # noqa: E402
 TMP = tempfile.mkdtemp(prefix="owfk-readme-")
 GUIDE = os.path.join("docs", "user-guide.md")
 REFERENCE = os.path.join("docs", "reference.md")
@@ -106,7 +108,7 @@ def installed_skills():
         proj = os.path.join(root, "owsy-demo")
         shutil.rmtree(proj, ignore_errors=True)
         cmd = ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", "; ".join(lines)] if win else ["bash", "-ec", "\n".join(lines)]
-        r = subprocess.run(cmd, cwd=root, capture_output=True, text=True, timeout=120)
+        r = subprocess.run(cmd, cwd=root, capture_output=True, text=True, timeout=120, env=powershell_env(root) if win else None)
         sk = os.path.join(proj, agent, "skills")
         case(f"the documented install into {agent}/skills works and leaves three skills there", r.returncode == 0 and sorted(os.listdir(sk)) == sorted(os.listdir(SK)), (r.returncode, r.stderr[:200]))
         missing, n_names = [], 0
