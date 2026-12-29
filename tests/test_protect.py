@@ -1386,7 +1386,8 @@ def test_r6_args(lib):
     ls = lambda *p: [n for n in os.listdir(os.path.join(KIT, *p)) if n != "__pycache__"]  # git-ignored, made by the tests' own imports
     wrong = [f"{k}/{n}" for k, ok in skills_ok.items() for n in ls("skills", k) if n not in ok]
     wrong += [n for n in ls("skills") if n not in skills_ok]
-    wrong += [n for n in ls("examples") if n != "synth"]
+    wrong += [n for n in ls("examples") if n not in {"synth", "packed"}]
+    wrong += ["examples/packed/" + n for n in ls("examples", "packed") if n not in {"README.md", "gen_packed.py"}]
     wrong += ["examples/synth/" + n for n in ls("examples", "synth") if n not in {"FORMAT.md", "gen_synth.py", "owfk_safeio.py", "sample"}]
     case("r6 P1-9: the skills and examples folders hold only the documented folders and files", not wrong, wrong)
     g = os.path.join(fresh(), "g")
