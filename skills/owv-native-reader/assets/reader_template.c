@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: Apache-2.0
  *
- * Minimal OWV native reader, one file, no dependencies. ABI 1.0, analog signals, double time.
+ * Minimal OWV native reader, one file, no dependencies. ABI 1.0 plus full names from ABI 1.1, analog signals, double time.
  *
  * This file is a WORKING reader for the toy format OWSY (its layout is in the comment below). It is
  * the template: to support another format, replace only the parts marked [FORMAT]:
@@ -30,8 +30,8 @@
  *   data_start + b*K*rowbytes + cnt*prefix[s]. Unchunked is the same with K = n (one block).
  *
  * Known limits (shortcut: fine for a first reader; lift when a real file needs it):
- *   - names longer than 127 bytes, or ending in "~digits", are shown as their short name P~index (short_name()); the
- *     full name needs ABI 1.1 (owv_signal_name, spec 10.2)
+ *   - owv_signal_info has room for 127 bytes, so it gives a longer name, or one ending in "~digits", as P~index
+ *     (short_name()). The full name comes from owv_signal_name (spec 10.2): keep it, with OWV_CAP_LONGNAME.
  *   - at most 64 files open at once, paths up to 4095 UTF-16 units on Windows
  */
 #define _POSIX_C_SOURCE 200809L
@@ -292,7 +292,7 @@ static int sniff_score(FILE *f) {
 OWV_API int owv_get_info(owv_info *out) {
     if (!out || out->struct_size < sizeof(owv_info)) return fail(OWV_E_ARG, "bad owv_info argument");
     out->abi_version = OWV_ABI_VERSION;
-    out->capabilities = OWV_CAP_READER;
+    out->capabilities = OWV_CAP_READER | OWV_CAP_LONGNAME;
     snprintf(out->id, sizeof out->id, "%s", FORMAT_ID);
     snprintf(out->name, sizeof out->name, "OWSY example reader"); /* [FORMAT] display name */
     snprintf(out->version, sizeof out->version, "%s", FORMAT_VERSION);
@@ -357,6 +357,19 @@ OWV_API int owv_signal_info(uint64_t handle, uint32_t index, owv_signal *out) {
     /* [FORMAT] A count the header does not store: count here on first use, by walking the data, and keep it. During
      * that walk note checkpoints (sample index -> file offset, e.g. one per block) so owv_read() does not walk from
      * the start again. A host asks every signal when it lists them: if one walk can count all signals, do one walk. */
+    return OWV_OK;
+}
+
+/* The full name, any length (spec 10.2, the string pattern of 4.3): *needed is its byte length plus 1; a buffer smaller
+ * than that (a size query passes NULL, 0) is E_BUFFER and stays unchanged. */
+OWV_API int owv_signal_name(uint64_t handle, uint32_t index, char *buf, uint32_t capacity, uint32_t *needed) {
+    file_t *ft = lookup(handle);
+    if (!ft || !needed || index >= ft->n_signals) return fail(OWV_E_ARG, "bad handle, index or argument");
+    size_t n = strlen(ft->sig[index].full) + 1; /* a stored name is at most 65535 bytes, twice that escaped */
+    *needed = (uint32_t)n;
+    if (capacity < n) return fail(OWV_E_BUFFER, "the name needs %u bytes", (unsigned)n);
+    if (!buf) return fail(OWV_E_ARG, "NULL buffer");
+    memcpy(buf, ft->sig[index].full, n);
     return OWV_OK;
 }
 

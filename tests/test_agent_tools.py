@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""Tests for dump.py views, compare.py's largest differences and escaped names, variants.py, the ASan harness, long names in the
-template and the second invented format (with the snippets the analysis troubleshooting prints).
+"""Tests for dump.py views, compare.py's largest differences and escaped names, variants.py, the ASan harness, long names (with and without
+owv_signal_name) in the template and the second invented format (with the snippets the analysis troubleshooting prints).
 
     python tests/test_agent_tools.py          OWFK_KIT=<kit folder> tests another copy of the kit
 
@@ -60,6 +60,122 @@ def owsy(names, n=3):
     return b + b"".join(struct.pack("<d", k + 0.5) for _ in names for k in range(n))
 
 
+def short_of(full, i):
+    """Spec 2.4, written again here: what owv_signal_info must give for this full name at index i."""
+    raw, tail = full.encode(), b"~%d" % i
+    if len(raw) <= 127 and not re.search(rb"~[0-9]+$", raw):
+        return full
+    cut = raw[:127 - len(tail)].decode("utf-8", "ignore")
+    if (len(cut) - len(cut.rstrip("\\"))) % 2:
+        cut = cut[:-1]
+    return cut + tail.decode()
+
+
+def esc(stored):
+    return ".".join(c.replace("\\", "\\\\").replace(".", "\\.") for c in stored.split("/"))
+
+
+def long_names(tmp, lib):
+    """Names over 127 bytes or ending in ~digits, with a reader that has owv_signal_name (the template) and one that has not."""
+    stored = ["a" * 127, "b" * 128,  # 0, 1: just fits, one byte too long
+              "c" * 124 + "é" * 20, "d" * 122 + "\U0001F600" * 8,  # 2, 3: the cut falls inside a character
+              "e" * 124 + ".tail", "f" * 123 + "\\tail",  # 4, 5: the cut falls inside "\." and after "\\"
+              "g" * 140 + "one", "g" * 140 + "two",  # 6, 7: the same first 127 bytes
+              "x" * 200, "x" * 125 + "~8",  # 8, 9: 9 is really called what 8 is shortened to
+              "v~7", "w~", "top/" + "y" * 200 + "/z"]
+    full = [esc(n) for n in stored]
+    short = [short_of(f, i) for i, f in enumerate(full)]
+    assert short[9] != short[8] == full[9]
+    values = [[100.0 * i + k for k in range(3)] for i in range(len(stored))]
+    body = struct.pack("<4sHHIIdd", b"OWSY", 1, 0, len(stored), 3, 0.0, 1.0)
+    for n in stored:
+        body += struct.pack("<H", len(n.encode())) + n.encode() + b"\x01V\x00"
+    p = write(os.path.join(tmp, "long.owsy"), body + b"".join(struct.pack("<3d", *v) for v in values))
+
+    # a reader as they were before: the same template, no owv_signal_name and no capability bit
+    source = open(TEMPLATE, encoding="utf-8").read()
+    source = source.replace(" | OWV_CAP_LONGNAME;", ";").replace("int owv_signal_name(", "int not_exported_name(").replace("OWV_API int not_exported", "static int not_exported")
+    old_c = write(os.path.join(tmp, "old.c"), source.encode())
+    rc, out, err = run(BUILD, old_c, "--id", "old", "--ext", ".owsy", "--include", os.path.join(NR, "references"), "--out", os.path.join(tmp, "old"))
+    old = (glob.glob(os.path.join(tmp, "old", "*.so")) + glob.glob(os.path.join(tmp, "old", "*.dll")) + [""])[0]
+    case("the template without the export still builds", rc == 0 and old, out + err)
+
+    # the export itself (spec 10.2, strings as 4.3)
+    code = """if 1:
+        import ctypes as C, sys
+        class S(C.Structure):
+            _fields_ = [("struct_size", C.c_uint32), ("reserved", C.c_uint32), ("name", C.c_char * 128), ("unit", C.c_char * 16), ("samples", C.c_uint64)]
+        L = C.CDLL(sys.argv[1]); h = C.c_uint64(0)
+        assert L.owv_open(sys.argv[2].encode(), C.byref(h)) == 0
+        name = L.owv_signal_name
+        name.argtypes = [C.c_uint64, C.c_uint32, C.c_void_p, C.c_uint32, C.POINTER(C.c_uint32)]
+        out = []
+        for i in range(int(sys.argv[3])):
+            need, sig = C.c_uint32(0), S(struct_size=C.sizeof(S))
+            assert L.owv_signal_info(h, i, C.byref(sig)) == 0
+            assert name(h, i, None, 0, C.byref(need)) == 6 and need.value > 1       # size query
+            n, buf = need.value, C.create_string_buffer(b"#" * 400, 400)
+            for cap in (0, 1, n - 1):
+                need.value = 0
+                assert name(h, i, buf, cap, C.byref(need)) == 6 and need.value == n and buf.raw == b"#" * 400
+            assert name(h, i, buf, n, C.byref(need)) == 0 and need.value == n and buf.raw[n - 1:] == b"\\0" + b"#" * (400 - n)
+            assert name(h, i, None, n, C.byref(need)) == 7 and name(h, i, buf, 400, None) == 7
+            out.append(sig.name.decode() + "\\t" + buf.value.decode())
+        need, buf = C.c_uint32(77), C.create_string_buffer(b"#" * 8, 8)
+        assert name(h, int(sys.argv[3]), buf, 8, C.byref(need)) == 7 and name(h.value + 1, 0, buf, 8, C.byref(need)) == 7
+        assert need.value == 77 and buf.raw == b"#" * 8
+        sys.stdout.buffer.write("\\n".join(out).encode())
+    """
+    rc, out, err = run("-c", code, lib, p, len(stored))
+    case("owv_signal_name: size query, small buffer unchanged, exact size, bad index, bad handle, NULL; short names by the rule",
+         rc == 0 and out.split("\n") == [f"{s}\t{f}" for s, f in zip(short, full)], (rc, out[-300:], err))
+
+    act, was = os.path.join(tmp, "long.full.jsonl"), os.path.join(tmp, "long.old.jsonl")
+    rc, out, err = run(DUMP, lib, p, "--out", act)
+    rows = jsonl(open(act, encoding="utf-8").read())[1:] if rc == 0 else []
+    case("dump.py gives every full name, and marks none", rc == 0 and "note" not in err and [r["name"] for r in rows] == [n.split("/") for n in stored]
+         and not any("shortened" in r for r in rows), (rc, err))
+    rc, out, err = run(DUMP, old, p, "--out", was)
+    rows = jsonl(open(was, encoding="utf-8").read())[1:] if rc == 0 else []
+    marked = [r["i"] for r in rows if r.get("shortened") is True]
+    case("without the export dump.py gives the short names, marks them and says so", rc == 0 and [".".join(r["name"]) for r in rows][:4] == short[:4]
+         and marked == [i for i, (s, f) in enumerate(zip(short, full)) if s != f] == [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12]
+         and "11 signal name(s) are shortened" in err and "not the real name" in err, (rc, marked, err))
+
+    def view(library, name):
+        rc, out, err = run(DUMP, library, p, "--signal", name)
+        return (rc, [r["i"] for r in jsonl(out)[1:]] if rc == 0 else out), err
+
+    got = [view(lib, full[i])[0] for i in (6, 7, 9, 10)]
+    case("a full name chooses its own signal, also one that reads like another one's short name",
+         got == [(0, [6]), (0, [7]), (0, [9]), (0, [10])], got)
+    got, err = view(old, short[8])
+    got2, err2 = view(old, "#9")
+    case("without the export a short name still chooses, with a note; #index is quiet about it", got == (0, [8]) and "not a real name" in err
+         and got2 == (0, [9]) and "not a real name" not in err2, (got, err, got2, err2))
+
+    copy = write(os.path.join(tmp, "long.expected.jsonl"), open(act, "rb").read())
+    rc, out, err = run(COMPARE, copy, act)
+    case("full names on both sides are a MATCH", rc == 0 and "RESULT: MATCH" in out, out + err)
+    rc, out, err = run(COMPARE, copy, was)
+    case("full names against a reader without them: DIFFERENT, and it says why", rc == 1 and "that reader has no owv_signal_name" in out, out + err)
+    rc, out, err = run(COMPARE, write(os.path.join(tmp, "long.expected.old.jsonl"), open(was, "rb").read()), was)
+    case("equal short names are not a MATCH: the full names were never compared", rc == 3 and "PARTIAL_MATCH" in out and "full name was not compared" in out, out + err)
+
+    def csv(header, i, *more):
+        text = f'time,"{header}"\n' + "".join(f"{k}.000000,{values[i][k]:.6f}\n" for k in range(3))
+        return run(COMPARE, write(os.path.join(tmp, "h.csv"), text.encode()), *more)[:2]
+
+    got = [csv(full[i], i, act) for i in (6, 7, 9)]
+    case("CSV headers with full names find their own signal", all(rc == 3 and f"#{i} " in o and "CONSISTENT" in o for (rc, o), i in zip(got, (6, 7, 9))), got)
+    rc, o = csv(full[6], 7, act)
+    case("the values of the signal that differs only after 127 bytes are DIFFERENT", rc == 1, o)
+    rc, o = csv(short[8], 8, was)
+    case("without the export a header that reads like a short name is not matched by itself", rc == 2 and "shortened name of #8" in o
+         and "CONSISTENT" not in o, o)
+    rc, o = csv(short[8], 8, was, "--map", short[8] + "=#8")
+    case("--map with #index compares it, marked as shortened", rc == 3 and "(shortened name)" in o and "CONSISTENT" in o, o)
+
 def main():
     tmp = tempfile.mkdtemp(prefix="owfk-agent-")
     atexit.register(shutil.rmtree, tmp, True)
@@ -107,16 +223,7 @@ def main():
         rc, out, err = run(COMPARE, csv, act)
         case(f"CSV header {header} finds the signal with a dot in a name", rc == 3 and "CONSISTENT" in out and "top.core\\.0.vout" in out, out)
 
-    # long names
-    long_a, long_b = "top/" + "a" * 200, "top/" + "a" * 126 + "é" * 40
-    names = [long_a, long_b, "x~7", "top/" + "b" * 122 + ".tail"]
-    p = write(os.path.join(tmp, "long.owsy"), owsy(names))
-    rc, out, err = run(DUMP, lib, p)
-    got = [".".join(r["name"]) for r in jsonl(out)[1:]] if rc == 0 else []
-    case("long names and names ending in ~digits are listed as prefix~index", rc == 0 and len(got) == 4 and got[0].endswith("a~0") and got[2] == "x~7~2"
-         and got[1].endswith("~1") and all(len(g.encode()) <= 128 for g in got) and "\ufffd" not in out, (rc, got, err))
-    rc, out, err = run(DUMP, lib, write(os.path.join(tmp, "dup.owsy"), owsy([long_a, long_a])))
-    case("two equal long names are still refused", rc == 3 and "duplicate" in out, (rc, out))
+    long_names(tmp, lib)
 
     # equal names with different structure: one rule in dump.py and compare.py
     rule = lambda p: re.search(r"^def esc_name.*?return hit\n", open(p, encoding="utf-8").read(), re.S | re.M).group(0)

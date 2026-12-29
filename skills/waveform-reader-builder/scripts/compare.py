@@ -347,6 +347,8 @@ def coverage(ei, ai):
             partial.append(f"signal {i} {esc_name(e['name'])} only a preview ({min(sh for sh in shown if sh is not None)} of {n} points)")
         else:
             by_hash += 1
+        if e.get("shortened") is True or a.get("shortened") is True:  # equal P~index says nothing about what follows P
+            partial.append(f"signal {i} {esc_name(e['name'])} has a shortened name: its full name was not compared")
     if not by_sample and not by_hash and not partial:
         partial.append("no signal was compared (the expected file lists none)")  # a comparison of nothing is never complete
     return by_sample, by_hash, partial
@@ -633,7 +635,7 @@ def signals_named(target, sigs, by_index=True):
 
 
 def desc(sig):
-    return f"#{sig['i']} {esc_name(sig['name'])}"
+    return f"#{sig['i']} {esc_name(sig['name'])}" + (" (shortened name)" if sig.get("shortened") is True else "")
 
 
 def match_columns(cols, sigs, maps):
@@ -656,6 +658,8 @@ def match_columns(cols, sigs, maps):
             raise CsvError(f"--map: {key!r} and {forced_by[hit[0]]!r} name the same column {cols[hit[0]]['label']!r}; give each column one --map")
         forced_by[hit[0]] = key
         forced[hit[0]] = cand[0]
+        if cand[0].get("shortened") is True and target != f"#{cand[0]['i']}":
+            print(f"note: --map {target!r} is the shortened name of #{cand[0]['i']}, not a real name; a signal really called that would be another one")
     problems, out = [], []
     for k, c in enumerate(cols):
         if k in forced:
@@ -663,6 +667,11 @@ def match_columns(cols, sigs, maps):
             continue
         # the whole header, exactly: nothing is read out of it. It does not say whether it is escaped, so no form wins over another here
         cand = [s for s in sigs if c["label"] in (esc_name(s["name"]), full_name(s), slash_name(s))]
+        if len(cand) == 1 and cand[0].get("shortened") is True:  # P~index is not the signal's name: a header that reads so may mean another signal
+            out.append((c, None))
+            problems.append(f"column {c['label']!r} reads as the shortened name of #{cand[0]['i']}, whose real name the reader does not give; "
+                            f"if it is that signal, say so with --map \"{c['label']}=#{cand[0]['i']}\"")
+            continue
         if len(cand) == 1:
             out.append((c, cand[0]))
             continue
@@ -1206,7 +1215,9 @@ def run(argv):
                 continue
             for k in FIELDS:
                 if k != "sha256" and e.get(k) != a.get(k):
-                    diffs.append(f"{label}: {k} expected {e.get(k)!r} got {a.get(k)!r}")
+                    short = k == "name" and (e.get("shortened") is True or a.get("shortened") is True)
+                    diffs.append(f"{label}: {k} expected {e.get(k)!r} got {a.get(k)!r}"
+                                 + (" (a shortened name: that reader has no owv_signal_name, so the full name is not known)" if short else ""))
             where = None
             if isinstance(e.get("data"), list) and isinstance(a.get("data"), list):
                 try:

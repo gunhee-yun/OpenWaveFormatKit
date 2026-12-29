@@ -32,6 +32,7 @@ NULL, `struct_size` too small), `INTERNAL 8`. On any code but OK **do not write 
 - Time: double x (this template) or integer ticks with an exact rational timescale (2.6, `owv_time.h`).
 - Names (2.4): full name = hierarchy components joined by `.`, with `\` -> `\\` and `.` -> `\.` inside a component.
   `owv_signal.name` is the short name: the full name if <= 127 bytes and not ending in `~digits`, else `P~index`.
+  The full name, any length, comes from `owv_signal_name` with `OWV_CAP_LONGNAME` (10.2); the template has both.
   Names must be unique in a dataset.
 - Strings are UTF-8 (a reader must validate or sanitize names taken from the file: bytes that are not valid UTF-8 are not allowed) and NUL terminated inside their field; truncate on a code point boundary.
 - Paths are absolute UTF-8. **On Windows convert to UTF-16 and use `_wfopen`** (`fopen` fails on non-ASCII paths).

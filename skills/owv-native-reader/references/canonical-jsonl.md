@@ -15,6 +15,7 @@ has to print it; it is deliberately small.
 | `axis` | name and unit of the shared x axis (either may be `""`) |
 | `i` | signal index, 0-based, stable order |
 | `name` | **list of hierarchy components** (no escaping); a flat name is a one-element list |
+| `shortened` | only as `true`: the reader has no `owv_signal_name`, so `name` is `P~index`, a beginning of the real name and the index, not the name itself. Such a signal is never compared completely (`PARTIAL_MATCH` at best) and no CSV header finds it by itself |
 | `kind` / `width` | `analog` / 1 and nothing else (this kit compares analog signals; an expected file may list other kinds as `unsupported`. `dump.py` stops with an `error` line when the reader reports a digital signal) |
 | `unit` | text, may be empty |
 | `interp` / `time` / `ts` | `interp` is `linear` or `step`; `time` is `double`; `ts` is `null`. Any other value is refused |

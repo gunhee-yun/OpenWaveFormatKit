@@ -168,7 +168,9 @@ If you can get a reference JSONL, for example the dump of a different reader you
 
 A CSV file must be UTF-8, with or without a byte order mark. Some Windows tools save UTF-16 instead. The run then always ends with exit 2 and an `INVALID expected CSV` line, but its text depends on how the file was saved. UTF-16 with a byte order mark (little or big endian) gives `cannot read ... as UTF-8 text`. UTF-16 without one gives another message that the file is not valid, and which one depends on the Python version: for example a cell `is not a number`, with `\x00` characters in the quoted text, or a header row that is too long. The fix is the same: save the file again as UTF-8.
 
-A CSV column is compared when its whole header is the signal's name (`top.vin` or `top/vin`) or when you name it with `--map "CSV NAME=top/vin"`. Headers from other tools, like `v(out)`, rarely match, so expect `--map`. No unit is read: say `--x-scale 1e-9` for a time column in ns and `--y-scale 0.001` for mV. The rules are in [reference.md](reference.md).
+A CSV column is compared when its whole header is the signal's name (`top.vin` or `top/vin`) or when you name it with `--map "CSV NAME=top/vin"`. Headers from other tools, like `v(out)`, rarely match, so expect `--map`.
+
+Long names: a reader built from the current template gives every name in full. A reader without that function (`owv_signal_name`) cannot give a name longer than 127 bytes, or one ending in `~` and digits: you then see its beginning followed by `~` and the signal's number, for example `top.very_long_na~3`. That is not the signal's name. `dump.py` says which signals are affected and `compare.py` marks them `(shortened name)`. No CSV header finds them by itself: use `--map "CSV NAME=#3"`. A comparison that includes one is not complete. The number can mean another signal in another file, so do not rely on such a name across files; build the reader again from the current template instead. No unit is read: say `--x-scale 1e-9` for a time column in ns and `--y-scale 0.001` for mV. The rules are in [reference.md](reference.md).
 
 ### DIFFERENT
 

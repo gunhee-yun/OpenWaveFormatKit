@@ -98,7 +98,7 @@ replaces nothing. Inputs, the library and the source file are never replaced. De
 ## The reader interface
 
 A reader is one C file built into a shared library (`.dll` or `.so`) with a small C interface: the OpenWaveViewer plugin interface, version 1.0
-in the template (1.1 is described in the specification). The library reports its id, extensions and version, opens a file, lists signals and
+in the template, plus full signal names from 1.1 (the rest of 1.1 is described in the specification). The library reports its id, extensions and version, opens a file, lists signals and
 reads samples in ranges.
 
 - Handles one dataset of real-valued analog signals with one time axis per file. Complex (AC) data and several datasets per file cannot be expressed.

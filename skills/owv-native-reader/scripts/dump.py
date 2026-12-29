@@ -6,8 +6,12 @@
     python dump.py LIBRARY FILE --signal NAME [--x-from A] [--x-to B] [--out view.jsonl]
 
 LIBRARY is the built .dll/.so. The script calls the plugin's C functions directly (ABI 1.0 reader
-functions); it does not need OWV. It reads the file only through the plugin. Analog signals only: this
-script does not read capability bits, so a digital signal ends the dump with an "error" line from the plugin.
+functions); it does not need OWV. It reads the file only through the plugin. Analog signals only: a digital
+signal ends the dump with an "error" line from the plugin.
+
+Names: a reader with full names (owv_signal_name and its capability bit, spec 10.2) is asked for them. One without
+gives at most 127 bytes; a longer name, or one ending in ~digits, then arrives as P~#index (P = its beginning). That is
+not the signal's name: its line has "shortened": true, and a note on stderr says so. Choose such a signal by #index.
 
 --signal (the escaped name as compare.py prints it, a.b.c, a/b/c or #index; repeatable; a name that fits two signals in any of these forms is exit 2,
 with the list to choose from), --x-from and --x-to print a VIEW: only those signals and that x range
@@ -168,9 +172,40 @@ def declare(lib):
            "owv_close": [u64], "owv_axis_info": [u64, P(Axis)], "owv_signal_count": [u64, P(u32)],
            "owv_signal_info": [u64, u32, P(Signal)],
            "owv_read": [u64, u32, u64, u64, P(C.c_double), P(C.c_double), P(u64)]}
+    if hasattr(lib, "owv_signal_name"):  # ABI 1.1, optional
+        sig["owv_signal_name"] = [u64, u32, C.c_char_p, u32, P(u32)]
     for name, types in sig.items():
         f = getattr(lib, name)  # AttributeError when the library is not an OWV reader
         f.argtypes, f.restype = types, C.c_int
+
+
+CAP_LONGNAME = 0x10
+MAX_NAME = 1 << 20  # as OWV: a longer name means a broken plugin
+
+
+def signal_name(timed, has_full, h, i, s):
+    """(name, shortened) of signal i, or None when the reader's owv_signal_name fails. s is its owv_signal."""
+    if not has_full:
+        name = s.name.decode("utf-8", "replace")
+        return name, name.endswith(f"~{i}")  # spec 2.4: only a shortened name ends in ~digits, and they are its own index
+    need, size = C.c_uint32(0), 256
+    for _ in range(2):
+        buf = C.create_string_buffer(size)
+        rc = timed("list", "owv_signal_name", h, i, buf, size, C.byref(need))
+        if rc == 6 and size < need.value <= MAX_NAME:  # E_BUFFER: once more with the size it asks for
+            size = need.value
+            continue
+        if rc or not 1 < need.value == len(buf.value) + 1:
+            return None
+        try:
+            return buf.value.decode("utf-8"), False
+        except UnicodeDecodeError:
+            return None
+    return None
+
+
+def name_fields(name, shortened):
+    return {"name": split_name(name), "shortened": True} if shortened else {"name": split_name(name)}
 
 
 def int_in(lo, hi):
@@ -344,6 +379,8 @@ def run(a):
         ERROR.append(json.dumps(rec, separators=(",", ":"), ensure_ascii=False))
         out(rec)
         return EXIT_RECORD
+    has_full = bool(info.capabilities & CAP_LONGNAME) and hasattr(lib, "owv_signal_name")
+    short = []  # indices whose name the reader could only give shortened
     try:
         axis, n = Axis(), C.c_uint32(0)
         axis.struct_size = C.sizeof(Axis)
@@ -362,7 +399,11 @@ def run(a):
                 if timed("list", "owv_signal_info", h, i, C.byref(s)):
                     print(f"dump: owv_signal_info failed for signal {i}", file=sys.stderr)
                     return EXIT_USAGE
-                listed.append({"i": i, "name": split_name(s.name.decode("utf-8", "replace"))})
+                got_name = signal_name(timed, has_full, h, i, s)
+                if got_name is None:
+                    print(f"dump: owv_signal_name failed for signal {i}", file=sys.stderr)
+                    return EXIT_USAGE
+                listed.append(dict(name_fields(*got_name), i=i))
             chosen = set()
             for target in a.signal:
                 hit = signals_named(target, listed)
@@ -374,6 +415,9 @@ def run(a):
                           "give its #index, or a spelling of the name that fits it alone", file=sys.stderr)
                     return EXIT_USAGE
                 chosen.add(hit[0]["i"])
+                if hit[0].get("shortened") and target != f"#{hit[0]['i']}":
+                    print(f"dump: note: --signal {target!r} is the shortened name of #{hit[0]['i']}, not a real name; a signal really called that "
+                          "would be another one", file=sys.stderr)
         out(head)
         for i in range(n.value):
             if chosen is not None and i not in chosen:
@@ -385,8 +429,18 @@ def run(a):
                 out({"type": "error", "i": i, "code": "SIGNAL_INFO"})
                 MIDWAY.append(f"signal {i}: owv_signal_info failed")
                 return EXIT_RECORD
+            got_name = signal_name(timed, has_full, h, i, s)
+            if got_name is None:
+                rec = {"type": "error", "i": i, "code": "SIGNAL_NAME"}
+                ERROR.append(json.dumps(rec))
+                out(rec)
+                MIDWAY.append(f"signal {i}: owv_signal_name failed")
+                return EXIT_RECORD
+            named = name_fields(*got_name)
+            if got_name[1]:
+                short.append(i)
             if view:
-                rec = view_signal(a, timed, h, i, s)
+                rec = view_signal(a, timed, h, i, s, named)
                 if rec["type"] == "error":
                     ERROR.append(json.dumps(rec, separators=(",", ":")))
                     out(rec)
@@ -417,7 +471,7 @@ def run(a):
                 if not a.no_data and got < a.max_data:
                     data += [[num(xv), num(yv)] for xv, yv in zip(xs[:ret.value], ys[:ret.value])][: a.max_data - got]
                 got += ret.value
-            rec = {"type": "signal", "i": i, "name": split_name(s.name.decode("utf-8", "replace")), "kind": "analog", "width": 1,
+            rec = {"type": "signal", "i": i, **named, "kind": "analog", "width": 1,
                    "unit": s.unit.decode("utf-8", "replace"), "interp": "linear", "time": "double", "ts": None,
                    "samples": s.samples, "sha256": sha.hexdigest()}
             if not a.no_data:
@@ -425,12 +479,15 @@ def run(a):
             out(rec)
     finally:
         call("owv_close", h)
+    if short:
+        print(f"dump: note: {len(short)} signal name(s) are shortened ({', '.join('#%d' % i for i in short[:10])}{', ...' if len(short) > 10 else ''}): "
+              "the reader has no owv_signal_name, so P~index stands for a name that begins with P; it is not the real name. Choose such a signal by #index", file=sys.stderr)
     if view or a.stats:
         print_stats(spent)
     return 0
 
 
-def view_signal(a, timed, h, i, s):
+def view_signal(a, timed, h, i, s, named):
     """One signal's points with x inside [--x-from, --x-to]. x never decreases, so both ends are found by binary search."""
     def read(start, want):
         xs, ys, ret = (C.c_double * want)(), (C.c_double * want)(), C.c_uint64(0)
@@ -460,7 +517,7 @@ def view_signal(a, timed, h, i, s):
     except ReadFailed as e:
         rc, start = e.args
         return {"type": "error", "i": i, "code": CODES.get(rc, str(rc)) if rc else "INTERNAL", "message": "read failed at sample %d" % start}
-    return {"type": "signal", "i": i, "name": split_name(s.name.decode("utf-8", "replace")), "unit": s.unit.decode("utf-8", "replace"),
+    return {"type": "signal", "i": i, **named, "unit": s.unit.decode("utf-8", "replace"),
             "samples": s.samples, "first": lo, "in_range": hi - lo, "data": data}
 
 

@@ -129,6 +129,6 @@ If something fails: `references/troubleshooting.md`.
 ## Limits of this skill
 
 ABI v1 handles one dataset of real-valued analog (and optionally digital) signals. Complex AC data and several datasets per file cannot be
-expressed (spec section 10.11). The template implements ABI 1.0 analog readers only; add ABI 1.1 features (names, envelope, meta, find, list,
-scope, diag) from the spec when a real file needs them, for example huge files or 100 000 signals. Hosts check the contract on the plugin's
+expressed (spec section 10.11). The template implements ABI 1.0 analog readers plus one 1.1 feature, full names
+(`owv_signal_name`); keep it. Add the other 1.1 features (envelope, meta, find, list, scope, diag) from the spec when a real file needs them, for example huge files or 100 000 signals. Hosts check the contract on the plugin's
 behalf only if OWV is available.

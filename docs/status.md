@@ -14,7 +14,7 @@ The viewer is OpenWaveViewer (OWV). The format is the invented sample format in 
 ## Supported today
 
 - Analog signals with one time axis per file (real values).
-- Reader plugins for OWV, plugin interface 1.0 (the template) with 1.1 described in the specification.
+- Reader plugins for OWV, plugin interface 1.0 with full signal names from 1.1 (the template); the rest of 1.1 is described in the specification.
 - A quick check of a reader's output against a CSV export from the original tool: it finds contradictions (`DIFFERENT`, exit 1) and otherwise says `CONSISTENT` (exit 3, not a proof: a CSV holds only some points with rounded digits). The complete check is a JSONL file of expected values for every sample (`MATCH`, exit 0).
 
 ## Not tested or not supported yet
