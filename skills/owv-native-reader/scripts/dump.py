@@ -2,11 +2,17 @@
 # SPDX-License-Identifier: Apache-2.0
 """Dump what an OWV native reader returns for one file as canonical JSONL. Python standard library only.
 
-    python dump.py LIBRARY FILE [--no-data] [--max-data N] [--chunk N] --out actual.jsonl
+    python dump.py LIBRARY FILE [--no-data] [--max-data N] [--chunk N] [--stats] --out actual.jsonl
+    python dump.py LIBRARY FILE --signal NAME [--x-from A] [--x-to B] [--out view.jsonl]
 
 LIBRARY is the built .dll/.so. The script calls the plugin's C functions directly (ABI 1.0 reader
 functions); it does not need OWV. It reads the file only through the plugin. Analog signals only: this
 script does not read capability bits, so a digital signal ends the dump with an "error" line from the plugin.
+
+--signal (a.b.c, a/b/c or #index; repeatable), --x-from and --x-to print a VIEW: only those signals and that x range
+(both ends included), found by binary search on x, at most --max-data points each. A view is not a dump: compare.py
+refuses it. A view, and --stats on a full dump, also print on stderr the time taken by open, the signal list and the
+reads, and the peak memory of the reading process (Python included).
 
 --out FILE writes the JSONL as UTF-8 with LF line ends on every system. Prefer it to shell redirection: Windows
 PowerShell 5.1 writes UTF-16 with ">" and Python uses the console code page for redirected output, either of
@@ -46,6 +52,7 @@ import os
 import struct
 import subprocess
 import sys
+import time
 from array import array
 
 sys.dont_write_bytecode = True
@@ -108,6 +115,35 @@ def out(obj):
     print(json.dumps(obj, separators=(",", ":"), ensure_ascii=False), file=OUT)
 
 
+def peak_memory():
+    """Peak resident memory of this process in bytes, or None."""
+    try:
+        if os.name == "nt":
+            class Counters(C.Structure):
+                _fields_ = [("cb", C.c_uint32), ("faults", C.c_uint32)] + [(n, C.c_size_t) for n in
+                            ("peak", "ws", "qpp", "qp", "qnpp", "qnp", "page", "peakpage")]
+            c = Counters()
+            c.cb = C.sizeof(c)
+            k32, psapi = C.WinDLL("kernel32"), C.WinDLL("psapi")
+            k32.GetCurrentProcess.restype = C.c_void_p
+            psapi.GetProcessMemoryInfo.argtypes = [C.c_void_p, C.POINTER(Counters), C.c_uint32]
+            return c.peak if psapi.GetProcessMemoryInfo(k32.GetCurrentProcess(), C.byref(c), c.cb) else None
+        if os.path.exists("/proc/self/status"):  # ru_maxrss would keep the parent's peak across exec
+            with open("/proc/self/status") as f:
+                return next(int(ln.split()[1]) * 1024 for ln in f if ln.startswith("VmHWM:"))
+        import resource
+        r = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+        return r if sys.platform == "darwin" else r * 1024
+    except Exception:  # a figure for information must never fail the run
+        return None
+
+
+def print_stats(spent):
+    mem = peak_memory()
+    print(f"dump: open {spent['open']:.3f} s, signal list {spent['list']:.3f} s, reads {spent['read']:.3f} s, "
+          f"peak memory {'unknown' if mem is None else '%.1f MiB' % (mem / 2 ** 20)} (the reading process, Python included)", file=sys.stderr)
+
+
 def declare(lib):
     """argtypes for every call: without them Python passes sample positions as 32-bit ints (fails at 2**32)."""
     u64, u32, P = C.c_uint64, C.c_uint32, C.POINTER
@@ -139,6 +175,10 @@ def main(argv=None):
     ap.add_argument("--no-data", action="store_true", help="print hashes only")
     ap.add_argument("--max-data", type=int_in(0, 10 ** 9), default=100000, help="samples per signal printed as data (0..1000000000, default 100000)")
     ap.add_argument("--chunk", type=int_in(1, 65536), default=4096, help="samples per owv_read call (1..65536)")
+    ap.add_argument("--signal", action="append", default=[], metavar="NAME", help="view only this signal (a.b.c, a/b/c or #index; repeatable)")
+    ap.add_argument("--x-from", type=float, help="view: first x, included")
+    ap.add_argument("--x-to", type=float, help="view: last x, included")
+    ap.add_argument("--stats", action="store_true", help="print open and read time and peak memory on stderr (a view always does)")
     ap.add_argument("--out", help="write the JSONL to this file (UTF-8, \\n) instead of stdout")
     ap.add_argument("--overwrite", action="store_true", help="replace an existing --out file that is not provably an unedited earlier dump, when this run succeeds (a failed run replaces nothing; never the input or the library)")
     ap.add_argument("--worker", action="store_true", help=argparse.SUPPRESS)  # internal: the child process that talks to the reader
@@ -201,6 +241,10 @@ def to_file(a):
         cmd = [sys.executable, "-I", os.path.abspath(__file__), "--worker", "--written-for", key, a.library, a.file, "--max-data", str(a.max_data), "--chunk", str(a.chunk)]
         if a.no_data:
             cmd.append("--no-data")
+        cmd += [f"--signal={n}" for n in a.signal]
+        cmd += [f"--{k}={v!r}" for k, v in (("x-from", a.x_from), ("x-to", a.x_to)) if v is not None]
+        if a.stats:
+            cmd.append("--stats")
         try:
             st.file.flush()
             rc = subprocess.call(cmd, stdout=st.file)
@@ -256,7 +300,16 @@ def run(a):
         print(f"dump: owv_get_info returned {CODES.get(rc, rc)}", file=sys.stderr)
         return EXIT_USAGE
     h = C.c_uint64(0)
-    rc = call("owv_open", os.path.abspath(a.file).encode("utf-8"), C.byref(h))
+    view = bool(a.signal) or a.x_from is not None or a.x_to is not None
+    spent = {"open": 0.0, "list": 0.0, "read": 0.0}
+
+    def timed(key, name, *args):
+        t = time.perf_counter()
+        r = call(name, *args)
+        spent[key] += time.perf_counter() - t
+        return r
+
+    rc = timed("open", "owv_open", os.path.abspath(a.file).encode("utf-8"), C.byref(h))
     if rc:
         msg = C.create_string_buffer(512)
         call("owv_last_error", msg, 512)
@@ -277,24 +330,40 @@ def run(a):
         if call("owv_axis_info", h, C.byref(axis)) or call("owv_signal_count", h, C.byref(n)):
             print("dump: axis/count failed", file=sys.stderr)
             return EXIT_USAGE
-        head = {"type": "file", "axis": {"name": axis.name.decode("utf-8", "replace"), "unit": axis.unit.decode("utf-8", "replace")}, "signals": n.value, "written_by": MARK}
+        head = {"type": "view" if view else "file", "axis": {"name": axis.name.decode("utf-8", "replace"), "unit": axis.unit.decode("utf-8", "replace")}, "signals": n.value, "written_by": MARK}
         if STAMP[0]:
             head["written_by_check"], head["written_for"] = ZEROS, STAMP[0]
         out(head)
+        wanted = set(a.signal)
         for i in range(n.value):
             s = Signal()
             s.struct_size = C.sizeof(Signal)
-            if call("owv_signal_info", h, i, C.byref(s)):
+            if timed("list", "owv_signal_info", h, i, C.byref(s)):
                 ERROR.append(json.dumps({"type": "error", "i": i, "code": "SIGNAL_INFO"}))
                 out({"type": "error", "i": i, "code": "SIGNAL_INFO"})
                 MIDWAY.append(f"signal {i}: owv_signal_info failed")
                 return EXIT_RECORD
+            if view:
+                full = s.name.decode("utf-8", "replace")
+                parts = split_name(full)
+                hit = {t for t in a.signal if t in (full, "/".join(parts), ".".join(parts), "#%d" % i)}
+                wanted -= hit
+                if a.signal and not hit:
+                    continue
+                rec = view_signal(a, timed, h, i, s)
+                if rec["type"] == "error":
+                    ERROR.append(json.dumps(rec, separators=(",", ":")))
+                    out(rec)
+                    MIDWAY.append(f"signal {i}: {rec['message']}")
+                    return EXIT_RECORD
+                out(rec)
+                continue
             sha, data, got = hashlib.sha256(), [], 0
             while got < s.samples:
                 want = min(chunk, s.samples - got)
                 xs, ys = (C.c_double * want)(), (C.c_double * want)()
                 ret = C.c_uint64(0)
-                rc = call("owv_read", h, i, got, want, xs, ys, C.byref(ret))
+                rc = timed("read", "owv_read", h, i, got, want, xs, ys, C.byref(ret))
                 if rc or ret.value == 0 or ret.value > want:
                     why = "read failed" if rc or ret.value == 0 else f"the reader returned {ret.value} samples but {want} were asked for"
                     rec = {"type": "error", "i": i, "code": CODES.get(rc, str(rc)) if rc else "INTERNAL", "message": "%s at sample %d" % (why, got)}
@@ -318,9 +387,52 @@ def run(a):
             if not a.no_data:
                 rec["data"] = data
             out(rec)
+        if wanted:
+            print(f"dump: no signal is called {', '.join(map(repr, sorted(wanted)))}", file=sys.stderr)
+            return EXIT_USAGE
     finally:
         call("owv_close", h)
+    if view or a.stats:
+        print_stats(spent)
     return 0
+
+
+def view_signal(a, timed, h, i, s):
+    """One signal's points with x inside [--x-from, --x-to]. x never decreases, so both ends are found by binary search."""
+    def read(start, want):
+        xs, ys, ret = (C.c_double * want)(), (C.c_double * want)(), C.c_uint64(0)
+        rc = timed("read", "owv_read", h, i, start, want, xs, ys, C.byref(ret))
+        if rc or not 0 < ret.value <= want:
+            raise ReadFailed(rc, start)
+        return xs[:ret.value], ys[:ret.value]
+
+    def first_where(past):
+        lo, hi = 0, s.samples
+        while lo < hi:
+            mid = (lo + hi) // 2
+            if past(read(mid, 1)[0][0]):
+                hi = mid
+            else:
+                lo = mid + 1
+        return lo
+
+    try:
+        lo = 0 if a.x_from is None else first_where(lambda x: x >= a.x_from)
+        hi = s.samples if a.x_to is None else max(lo, first_where(lambda x: x > a.x_to))
+        data, at, end = [], lo, min(hi, lo + a.max_data)
+        while at < end and not a.no_data:
+            xs, ys = read(at, min(a.chunk, end - at))
+            data += [[num(u), num(v)] for u, v in zip(xs, ys)]
+            at += len(xs)
+    except ReadFailed as e:
+        rc, start = e.args
+        return {"type": "error", "i": i, "code": CODES.get(rc, str(rc)) if rc else "INTERNAL", "message": "read failed at sample %d" % start}
+    return {"type": "signal", "i": i, "name": split_name(s.name.decode("utf-8", "replace")), "unit": s.unit.decode("utf-8", "replace"),
+            "samples": s.samples, "first": lo, "in_range": hi - lo, "data": data}
+
+
+class ReadFailed(Exception):
+    pass
 
 
 if __name__ == "__main__":

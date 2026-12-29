@@ -329,12 +329,12 @@ def _():
 _NAMES = [(["a", "b"], "", "linear", [0.0, 1.0], [0.0, 0.0]), (["a.b"], "", "linear", [0.0, 1.0], [1.0, 1.0])]
 
 
-@case("two signals that fit one column are not guessed: the candidates are listed with index and path (exit 2)", 2, ('fits 2 signals: #0 a.b, #1 a.b', '--map', '#<index>'), ('CONSISTENT',))
+@case("two signals that fit one column are not guessed: the candidates are listed with index and path (exit 2)", 2, ('fits 2 signals: #0 a.b, #1 a\\.b', '--map', '#<index>'), ('CONSISTENT',))
 def _():
     return cmp("time,a.b\n0.000,1.000\n1.000,1.000\n", stream(_NAMES, axis_unit=""))
 
 
-@case("--map to an index decides which of two same-named signals is compared", 3, ('#1 a.b', 'CONSISTENT'))
+@case("--map to an index decides which of two same-named signals is compared", 3, ('#1 a\\.b', 'CONSISTENT'))
 def _():
     return cmp("time,a.b\n0.000,1.000\n1.000,1.000\n", stream(_NAMES, axis_unit=""), "--map", "a.b=#1")
 
@@ -344,7 +344,7 @@ def _():
     return cmp("time,a.b\n0.000,1.000\n1.000,1.000\n", stream(_NAMES, axis_unit=""), "--map", "a.b=#0")
 
 
-@case("a --map target that fits two signals is refused and lists them", 2, ('fits 2 signals', '#0 a.b', '#1 a.b'))
+@case("a --map target that fits two signals is refused and lists them", 2, ('fits 2 signals', '#0 a.b', '#1 a\\.b'))
 def _():
     return cmp("time,a.b\n0.000,1.000\n1.000,1.000\n", stream(_NAMES, axis_unit=""), "--map", "a.b=a.b")
 

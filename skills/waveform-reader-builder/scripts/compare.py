@@ -146,6 +146,8 @@ def load(path):
         die(f"compare: cannot read {path}: not UTF-8 text{hint}: {e}")
     except OSError as e:
         die(f"compare: cannot read {path}: {e}")
+    if lines and isinstance(lines[0], dict) and lines[0].get("type") == "view":
+        die(f"compare: {path} is a view (dump.py --signal/--x-from/--x-to), a part of the file only; compare a full dump")
     return lines
 
 
@@ -297,6 +299,33 @@ def first_diff(e, a):
     return None
 
 
+def largest_jsonl(ei, ai):
+    """One line: the largest |x| and |y| difference over every sample that both sides carry."""
+    best = {"x": (0.0, None), "y": (0.0, None)}
+    points = odd = 0
+    for i, e in ei["entries"].items():
+        a = ai["entries"].get(i)
+        if not (a and isinstance(e.get("data"), list) and isinstance(a.get("data"), list)):
+            continue
+        for pe, pa in zip(e["data"], a["data"]):
+            try:
+                pairs = [(axis, as_float(pe[c]), as_float(pa[c])) for c, axis in enumerate("xy")]
+            except (TypeError, ValueError, OverflowError, IndexError, KeyError):
+                continue  # malformed data is reported by the validation
+            points += 1
+            for axis, u, v in pairs:
+                if math.isfinite(u) and math.isfinite(v):
+                    if abs(u - v) > best[axis][0]:
+                        best[axis] = (abs(u - v), f"signal {i} {esc_name(e['name'])} at expected x={pe[0]}")
+                elif not same_bits(pe[axis == "y"], pa[axis == "y"]):
+                    odd += 1
+    if not points:
+        return "largest difference: not measured (no sample that both sides carry as data)"
+    parts = [f"{axis} {d!r}" + (f" ({where})" if where else "") for axis, (d, where) in best.items()]
+    note = f"; {odd} value(s) differ where one side is nan or infinite" if odd else ""
+    return f"largest difference: {', '.join(parts)}; {points} samples with data on both sides{note}"
+
+
 def coverage(ei, ai):
     """(signals compared sample by sample, signals compared by hash, reasons why something was not fully compared).
 
@@ -315,7 +344,7 @@ def coverage(ei, ai):
         if all(full):
             by_sample += 1
         elif any(sh is not None and sh < n for sh in shown):
-            partial.append(f"signal {i} {'.'.join(e['name'])} only a preview ({min(sh for sh in shown if sh is not None)} of {n} points)")
+            partial.append(f"signal {i} {esc_name(e['name'])} only a preview ({min(sh for sh in shown if sh is not None)} of {n} points)")
         else:
             by_hash += 1
     if not by_sample and not by_hash and not partial:
@@ -588,13 +617,22 @@ def slash_name(sig):
     return "/".join(sig["name"])
 
 
+def esc_name(parts):
+    """The full name as OWV spec 2.4 writes it: components joined by ".", a "." or "\\" inside one escaped."""
+    return ".".join(c.replace("\\", "\\\\").replace(".", "\\.") for c in parts)
+
+
+def names_of(sig):
+    return (esc_name(sig["name"]), full_name(sig), slash_name(sig))
+
+
 def desc(sig):
-    return f"#{sig['i']} {full_name(sig)}"
+    return f"#{sig['i']} {esc_name(sig['name'])}"
 
 
 def find_signals(target, sigs):
-    """Signals that a name fits: its full (a.b.c) or slash (a/b/c) path first; '#3' means the signal with index 3 only when no signal is called '#3'."""
-    named = [s for s in sigs if target in (full_name(s), slash_name(s))]
+    """Signals that a name fits: its full (a.b.c, a "." inside a component as "\\." or plain) or slash (a/b/c) path first; '#3' means the signal with index 3 only when no signal is called '#3'."""
+    named = [s for s in sigs if target in names_of(s)]
     if not named and re.match(r"^#\d{1,9}$", target):
         return [s for s in sigs if s["i"] == int(target[1:])]
     return named
@@ -610,10 +648,10 @@ def match_columns(cols, sigs, maps):
         if len(hit) > 1:
             raise CsvError(f"--map: {key!r} fits {len(hit)} columns ({', '.join(repr(cols[k]['label']) for k in hit)}); use the full column header")
         cand = find_signals(target, sigs)
-        if cand and re.match(r"^#\d{1,9}$", target) and any(full_name(s) == target for s in sigs) and any(s["i"] == int(target[1:]) and full_name(s) != target for s in sigs):
+        if cand and re.match(r"^#\d{1,9}$", target) and any(target in names_of(s) for s in sigs) and any(s["i"] == int(target[1:]) and target not in names_of(s) for s in sigs):
             raise CsvError(f"--map: {target!r} is the name of one signal and the index of another; give the column a header that is exactly the signal's name instead of a --map")
         if not cand:
-            raise CsvError(f"--map: {target!r} is not a signal of the reader (use a name such as {full_name(sigs[0]) if sigs else 'a.b'} or #<index>)")
+            raise CsvError(f"--map: {target!r} is not a signal of the reader (use a name such as {esc_name(sigs[0]['name']) if sigs else 'a.b'} or #<index>)")
         if len(cand) > 1:
             raise CsvError(f"--map: {target!r} fits {len(cand)} signals: {', '.join(desc(s) for s in cand)}; use \"{key}=#<index>\"")
         if hit[0] in forced_by:
@@ -625,7 +663,7 @@ def match_columns(cols, sigs, maps):
         if k in forced:
             out.append((c, forced[k]))
             continue
-        cand = [s for s in sigs if c["label"] in (full_name(s), slash_name(s))]  # the whole header, exactly: nothing is read out of it
+        cand = [s for s in sigs if c["label"] in names_of(s)]  # the whole header, exactly: nothing is read out of it
         if len(cand) == 1:
             out.append((c, cand[0]))
             continue
@@ -642,7 +680,7 @@ def select_columns(pairs, only):
     keep = []
     for t in only:
         hit = [k for k, (c, s) in enumerate(pairs) if c["label"] == t]
-        hit = hit or [k for k, (c, s) in enumerate(pairs) if s is not None and t in (full_name(s), slash_name(s), f"#{s['i']}")]
+        hit = hit or [k for k, (c, s) in enumerate(pairs) if s is not None and t in names_of(s) + (f"#{s['i']}",)]
         if not hit:
             raise CsvError(f"--signals names no column: {t!r}")
         if len(hit) > 1:
@@ -753,6 +791,23 @@ def spacing(xs, e):
     return min(([xs[lo] - xs[lo - 1]] if lo else []) + ([xs[hi + 1] - xs[hi]] if hi + 1 < len(xs) else []), default=math.inf)
 
 
+def worse(best, d, where):
+    return (d, where) if best is None or d > best[0] else best
+
+
+def largest_line(results, unit):
+    """The largest x and y difference of the compared CSV points from the nearest reader sample (the CSV's rounding included)."""
+    out = []
+    for axis, key in (("x", "dx"), ("y", "dy")):
+        got = [(r[key][0], r[key][1], label, unit if key == "dx" else r["yunit"]) for label, _, r, _, _ in results if r[key] is not None]
+        if not got:
+            out.append(f"{axis} not measured")
+            continue
+        d, at, label, u = max(got, key=lambda t: t[0])
+        out.append(f"{axis} {fmt(d)}{' ' + u if u else ''}" + (f" (column {label!r} at CSV x={tfmt(at)})" if d else ""))
+    return "largest difference from the nearest reader sample (CSV rounding included): " + ", ".join(out)
+
+
 def check_column(ex, ey, rx, ry, xs, ys, interp):
     """Does the reader explain every CSV point of one column? The generous direction: a point is a difference only when NOTHING the reader
     holds inside its window explains it, so a reader that is right is never a difference because of rounding, thinning, close samples, a jump
@@ -763,7 +818,7 @@ def check_column(ex, ey, rx, ry, xs, ys, interp):
     Precision: a row whose window is wider than QUARTER of the reader's sample spacing around it (the time is printed with too few digits to say which
     sample it is) is not compared (coarse); then the window holds one place of the reader only, and a value cannot be explained by a line between far samples.
     """
-    r = dict(n=len(ex), tbad=[], vbad=[], nofinite=[], coarse=[], max_rx=0.0, max_ry=0.0)
+    r = dict(n=len(ex), tbad=[], vbad=[], nofinite=[], coarse=[], max_rx=0.0, max_ry=0.0, dx=None, dy=None)  # dx, dy: (largest difference from the nearest reader sample, at which CSV x)
     for k, e in enumerate(ex):
         wr, vr = rx[k], ry[k]
         sp = spacing(xs, e)
@@ -777,6 +832,12 @@ def check_column(ex, ey, rx, ry, xs, ys, interp):
             j = min((j for j in (k2 - 1, k2) if 0 <= j < len(xs)), key=lambda j: abs(e - xs[j]))
             r["tbad"].append((k, e, xs[j], abs(e - xs[j]), wr))
             continue
+        k2 = bisect.bisect_left(xs, e)
+        xn = xs[min((j for j in (k2 - 1, k2) if 0 <= j < len(xs)), key=lambda j: abs(e - xs[j]))]
+        r["dx"] = worse(r["dx"], abs(e - xn), e)
+        dys = [abs(ey[k] - ys[j]) for j in range(bisect.bisect_left(xs, xn), bisect.bisect_right(xs, xn)) if math.isfinite(ys[j])]
+        if dys:
+            r["dy"] = worse(r["dy"], min(dys), e)
         pieces = valid_values(xs, ys, interp, e - wr, e + wr)
         if pieces is None:
             r["nofinite"].append((k, e))
@@ -918,6 +979,7 @@ def csv_compare(exp_path, act, a):
         return EXIT_INVALID
     if info:
         print("axis name and units: not compared (the tool reads no unit; the CSV is taken to be in the reader's unit" + (f", times --x-scale {a.x_scale:g} / --y-scale {a.y_scale:g}" if a.x_scale != 1 or a.y_scale != 1 else "") + ")")
+    print(largest_line(results, act_axis_unit(ai)))
     for dd in diffs:
         print("FAIL", dd)
     if diffs:
@@ -1130,7 +1192,7 @@ def run(argv):
                 diffs.append(f"file {k}: expected {ei['head'].get(k)} got {(ai['head'] or {}).get(k)}")
         for i in sorted(set(ei["entries"]) | set(ai["entries"])):
             e, a = ei["entries"].get(i), ai["entries"].get(i)
-            label = f"signal {i} {'.'.join(e['name']) if e and e['type'] == 'signal' else '?'}"
+            label = f"signal {i} {esc_name(e['name']) if e and e['type'] == 'signal' else '?'}"
             if e is None or a is None:
                 diffs.append(f"{label}: {'missing in actual' if a is None else 'not expected'}")
                 continue
@@ -1152,6 +1214,8 @@ def run(argv):
                     diffs.append(f"{label}: {where}")
             if e.get("sha256") != a.get("sha256"):
                 diffs.append(f"{label}: sha256 differs ({where or 'no data on one side, or the data shown is identical'})")
+    if ekind != "refusal" and akind != "refusal":
+        print(largest_jsonl(ei, ai))
     for d in diffs:
         print("FAIL", d)
     n_sig = len(ei["entries"])
