@@ -30,8 +30,8 @@
  *   data_start + b*K*rowbytes + cnt*prefix[s]. Unchunked is the same with K = n (one block).
  *
  * Known limits (shortcut: fine for a first reader; lift when a real file needs it):
- *   - a signal whose escaped name is longer than 127 bytes, or ends in "~digits", makes the file UNSUPPORTED
- *     (spec 2.4 asks for a short-name rule instead)
+ *   - names longer than 127 bytes, or ending in "~digits", are shown as their short name P~index (short_name()); the
+ *     full name needs ABI 1.1 (owv_signal_name, spec 10.2)
  *   - at most 64 files open at once, paths up to 4095 UTF-16 units on Windows
  */
 #define _POSIX_C_SOURCE 200809L
@@ -62,7 +62,8 @@
 #define HEADER_BYTES 32u
 
 typedef struct {
-    char name[128];   /* short name = full escaped name (spec 2.4 rule 1) */
+    char name[128];   /* short name (spec 2.4) */
+    char *full;       /* full escaped name, any length */
     char unit[16];
     uint8_t dtype;    /* [FORMAT] 0 = f64, 1 = f32 */
     uint64_t prefix;  /* bytes per sample row stored before this signal (sum of the earlier signals' sizes) */
@@ -164,9 +165,24 @@ static int ends_in_tilde_digits(const char *s) {
     return i < n && i > 0 && s[i - 1] == '~';
 }
 
+/* Spec 2.4: the short name is the full escaped name when that fits 127 bytes and does not end in "~digits", else P~index,
+ * P the longest prefix that fits, cut on a code point boundary and never inside an escape. */
+static void short_name(const char *full, uint32_t index, char out[128]) {
+    size_t n = strlen(full);
+    if (n <= 127 && !ends_in_tilde_digits(full)) { memcpy(out, full, n + 1); return; }
+    char tail[16];
+    size_t t = (size_t)snprintf(tail, sizeof tail, "~%u", (unsigned)index), cut = n < 127 - t ? n : 127 - t, slashes = 0;
+    while (cut > 0 && ((unsigned char)full[cut] & 0xC0) == 0x80) cut--;
+    while (slashes < cut && full[cut - 1 - slashes] == '\\') slashes++;
+    if (slashes & 1) cut--;
+    memcpy(out, full, cut);
+    memcpy(out + cut, tail, t + 1);
+}
+
 static void free_file(file_t *ft) {
     if (!ft) return;
     if (ft->f) fclose(ft->f);
+    for (uint32_t i = 0; ft->sig && i < ft->n_signals; i++) free(ft->sig[i].full);
     free(ft->sig);
     free(ft);
 }
@@ -208,25 +224,26 @@ static int parse_file(file_t *ft) {
     }
     for (uint32_t i = 0; i < ft->n_signals; i++) {
         uint8_t b[2];
-        char raw[128], esc[257];
         if ((rc = read_at(ft, pos, b, 2))) return rc;
         uint32_t nlen = le16(b);
         if (nlen == 0) return fail(OWV_E_CORRUPT, "signal %u has an empty name", i);
-        if (nlen > 127) return fail(OWV_E_UNSUPPORTED, "signal %u: name longer than 127 bytes needs the spec 2.4 short-name rule", i);
-        if ((rc = read_at(ft, pos + 2, raw, nlen))) return rc;
+        char *raw = (char *)malloc(nlen), *esc = (char *)malloc(2u * nlen + 1);
+        ft->sig[i].full = esc; /* freed with the file, also on a refusal */
+        if (!raw || !esc) { free(raw); return fail(OWV_E_LIMIT, "out of memory"); }
+        esc[0] = 0;
+        if ((rc = read_at(ft, pos + 2, raw, nlen))) { free(raw); return rc; }
         pos += 2 + nlen;
-        if ((rc = read_at(ft, pos, b, 1))) return rc;
-        uint32_t ulen = b[0];
+        uint8_t ulen = 0, dtype = 0;
         char unit[256];
-        if ((rc = read_at(ft, pos + 1, unit, ulen))) return rc;
-        pos += 1 + ulen;
-        if ((rc = read_at(ft, pos, b, 1))) return rc;
-        ft->sig[i].dtype = b[0];
-        pos += 1;
-        if (b[0] > 1) return fail(OWV_E_UNSUPPORTED, "signal %u has unknown data type %u", i, b[0]);
-
-        if (!valid_utf8((const unsigned char *)raw, nlen) || !valid_utf8((const unsigned char *)unit, ulen))
+        if (!(rc = read_at(ft, pos, &ulen, 1)) && !(rc = read_at(ft, pos + 1, unit, ulen))) rc = read_at(ft, pos + 1 + ulen, &dtype, 1);
+        if (rc) { free(raw); return rc; }
+        pos += 2u + ulen;
+        ft->sig[i].dtype = dtype;
+        if (dtype > 1) { free(raw); return fail(OWV_E_UNSUPPORTED, "signal %u has unknown data type %u", i, dtype); }
+        if (!valid_utf8((const unsigned char *)raw, nlen) || !valid_utf8((const unsigned char *)unit, ulen)) {
+            free(raw);
             return fail(OWV_E_CORRUPT, "signal %u: name or unit is not valid UTF-8 text (or holds a NUL byte)", i);
+        }
         /* hierarchy: stored "/" -> ".", and inside a component "\" -> "\\" and "." -> "\." (spec 2.4) */
         size_t o = 0;
         for (uint32_t k = 0; k < nlen; k++) {
@@ -237,11 +254,11 @@ static int parse_file(file_t *ft) {
             }
         }
         esc[o] = 0;
-        if (o > 127 || ends_in_tilde_digits(esc)) return fail(OWV_E_UNSUPPORTED, "signal %u: name needs the spec 2.4 short-name rule", i);
-        memcpy(ft->sig[i].name, esc, o + 1);
+        free(raw);
+        short_name(esc, i, ft->sig[i].name);
         copy_utf8(ft->sig[i].unit, sizeof ft->sig[i].unit, unit, ulen);
         for (uint32_t j = 0; j < i; j++) /* shortcut: O(n^2), fine below ~10^4 signals; use a sorted index above that */
-            if (strcmp(ft->sig[j].name, esc) == 0) return fail(OWV_E_CORRUPT, "duplicate signal name '%s'", esc);
+            if (strcmp(ft->sig[j].full, esc) == 0) return fail(OWV_E_CORRUPT, "duplicate signal name '%.120s'", esc);
     }
 
     ft->data_start = pos;
@@ -337,6 +354,9 @@ OWV_API int owv_signal_info(uint64_t handle, uint32_t index, owv_signal *out) {
     memcpy(out->name, ft->sig[index].name, sizeof out->name);
     memcpy(out->unit, ft->sig[index].unit, sizeof out->unit);
     out->samples = ft->n_samples;
+    /* [FORMAT] A count the header does not store: count here on first use, by walking the data, and keep it. During
+     * that walk note checkpoints (sample index -> file offset, e.g. one per block) so owv_read() does not walk from
+     * the start again. A host asks every signal when it lists them: if one walk can count all signals, do one walk. */
     return OWV_OK;
 }
 
