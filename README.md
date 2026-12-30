@@ -1,8 +1,6 @@
 # OpenWaveFormatKit (OWFK)
 
-OWFK is a kit that makes simulation result files easy for an AI coding agent to decode. It gives an agent such as Claude Code or Codex a method and small
-tools to analyze a waveform file that your viewer or scripts cannot open, write a reader for it and check the reader's values against numbers you trust.
-It is for EDA engineers, for people who write waveform readers, and for anyone who lets a coding agent work on simulation results.
+A collection of tools and AI agent skills for studying waveform file formats, building readers, and verifying their output.
 
 - In: a waveform file you are allowed to analyze, and numbers you trust for the same data (an export from the original tool).
 - Out: a format description (`spec.md`), a reader (one C file, built to a `.dll` or `.so` library), the reader's values as JSONL (a text file, one JSON object per line),
@@ -12,15 +10,14 @@ OWFK contains no direct information about any file format. Its only reader is fo
 
 ## What is OWFK?
 
-OWFK is three agent skills (instruction files that Claude Code and Codex read) and a few small Python scripts that use only the standard library. The skills
+Three agent skills (instruction files that Claude Code and Codex read) and a few Python scripts that use only the standard library. The skills
 tell the agent how to analyze a file, how to write a reader and how to check it. The scripts probe a file, build a reader, dump its values and
 compare them with your numbers.
 
 ## Why OWFK?
 
-An agent cannot read every file by itself, and a reader it writes can look right and still be wrong, for example by a small error
-in the time scale. OWFK makes the agent write down the evidence for each claim about the file, and compares the reader's values with numbers that did
-not come from the reader.
+A reader can run and still be wrong, for example by a small error in the time scale. The skills make the agent write down the evidence for each
+claim about the file, and compare the reader's values with numbers that did not come from the reader.
 
 ## How It Works
 
@@ -88,7 +85,7 @@ find . -name __pycache__ -type d -prune -exec rm -rf {} +
 Get-ChildItem -Recurse -Directory -Filter __pycache__ -Force | Remove-Item -Recurse -Force
 ```
 
-Now do the same with your agent: [docs/user-guide.md](docs/user-guide.md).
+The same steps with an agent: [docs/user-guide.md](docs/user-guide.md).
 
 ## Using Your Own Waveform Files
 
@@ -99,7 +96,7 @@ where the file is, that you may analyze it, a fact about the time axis, and whic
 > to spec.md and give evidence for each claim. Then use waveform-reader-builder and owv-native-reader to write a reader, and compare its values with ./data/run1.csv,
 > which I exported from the original tool.
 
-The guide explains what the agent does at each step and how to read the result.
+You run the original tool: the agent asks you for small experiments and exports. The guide explains each step and how to read the result.
 
 ## OpenWaveViewer Integration (Optional)
 
@@ -115,8 +112,13 @@ The reader stays installed after a restart. Revoke approval in the Reader Manage
 
 ## Supported Scope and Limitations
 
-OWFK helps an agent analyze a file you are allowed to use, develop a reader for it as one C file, and check the reader's values against a JSONL or a CSV export.
-What is supported, what was tested and what was not: [docs/status.md](docs/status.md).
+- Supported: analog signals with one time axis per file, a reader in one C file, and a check of its values against a JSONL or CSV export.
+- Not supported: complex (AC) data, several datasets in one file.
+- Limits: the kit was tested on its invented sample format only, on Windows 11 and Linux x86_64. A CSV check can find a contradiction but cannot
+  prove a reader right.
+- The skills do not get round encryption or access control, and do not decompile programs.
+
+What was tested and what was not: [docs/status.md](docs/status.md).
 
 ## Documentation
 

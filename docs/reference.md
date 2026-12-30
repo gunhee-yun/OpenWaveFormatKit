@@ -89,7 +89,9 @@ samples) each count. A reader value that is nan or infinite explains nothing.
 - A tolerance as wide as the whole range of a column is refused unless `--allow-wide-tol` is given.
 - As soon as one is given, the RESULT line states it. Do not widen a tolerance to make a difference go away.
 
-## Writing files safely
+## Writing output without overwriting
+
+This is about your files on disk. It is not the rule on encryption and access control, which is in [safety.md](safety.md).
 
 Every tool that writes (`dump.py --out`, `build.py`, `install_isolated.py`, `gen_synth.py`) writes to a new temporary file in the target's folder and moves
 it into place only when the whole result exists. It replaces an existing file only when it can prove the bytes there are what the tool wrote earlier,

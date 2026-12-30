@@ -4,7 +4,7 @@ Rules, tolerances, troubleshooting and the reader interface are in [reference.md
 
 ## Before you start
 
-OWFK is a kit that makes simulation result files easy for an AI coding agent to decode. You need a waveform file you are allowed to analyze, numbers you trust for the same data (an export from the original tool, as a CSV or a JSONL), and the kit folder, called `owfk` here (clone or download <https://github.com/gunhee-yun/OpenWaveFormatKit>). Run the README Quick Start first: it checks your computer and shows a first `MATCH` without an agent. In this guide `python` is your Python 3.8 or newer: `py -3` on Windows if `python` is not found, `python3` on Linux.
+OWFK is a collection of tools and AI agent skills for studying waveform file formats, building readers, and verifying their output. You need a waveform file you are allowed to analyze, numbers you trust for the same data (an export from the original tool, as a CSV or a JSONL), and the kit folder, called `owfk` here (clone or download <https://github.com/gunhee-yun/OpenWaveFormatKit>). Run the README Quick Start first: it checks your computer and shows a first `MATCH` without an agent. In this guide `python` is your Python 3.8 or newer: `py -3` on Windows if `python` is not found, `python3` on Linux.
 
 You get a reader: a library (`.dll` or `.so`) and `dump.py`, which writes the reader's values as JSONL, a text file that any program can read. The same library can be an OpenWaveViewer (OWV) plugin. That is optional and has the last section.
 
@@ -67,7 +67,7 @@ Type this prompt in either one. It gives the agent the one fact about the time a
 > Write spec.md and give evidence for each claim. Then use waveform-reader-builder and owv-native-reader to build a reader from spec.md, dump its values to actual.jsonl and compare
 > them with basic.expected.jsonl, which a generator computed from formulas. I do not need the OpenWaveViewer plugin. Tell me the result and the evidence level.
 
-The skills tell the agent to do this, in order. Before step 1 it asks whether the data of the file may leave this machine. The prompt already says yes for the sample. If it asks permission to run a command, read the command first. If it asks you a question, answer it.
+The skills tell the agent to do this, in order. First it asks whether the data of the file may leave this machine. The prompt already says yes for the sample. If it asks permission to run a command, read the command first. If it asks you a question, answer it.
 
 1. Look at `basic.owsy` with `probe.py`. It reads at most 1 MiB and writes nothing.
 2. Write `spec.md`: header fields, byte order, the time axis and how samples are stored, each with the check that supports it. It checks the time axis against the fact you gave.
@@ -216,9 +216,11 @@ exit code 3: nothing contradicts, nothing is proven
 
 Prepare three things.
 
-- The file, and what you may do with it. Say this in the prompt. The agent should not open a file you did not clear. The file can stay where it is: give its full path.
+- The file, and what you may do with it. Say this in the prompt. The agent should not open a file you did not clear. The file can stay where it is: give its full path, and allow the agent to read it there.
 - Trusted numbers: a CSV exported from the original tool for a few signals. Export at the time points the simulator stored, not resampled to a uniform step: a column with a time that is no stored sample time is not compared (`not compared`). The other columns are still compared: exit 3 if they agree, 1 if one differs, and 2 only if no column at all could be compared. Write the time with enough digits to tell neighbouring samples apart (15 if the tool allows). The headers need not match the reader's names: the agent maps them. A JSONL from a different reader you trust is better. Without any, the agent can only report that the reader builds and runs (L0) or agrees with itself (L1).
 - A fact about the time axis that only you know, for example the run length ("a transient from 0 to 10 us") or one time point. Put it in the prompt. If you leave it out, the agent asks.
+
+You run the original tool, the agent does not. It may ask you for a few small runs that change one thing at a time (for example one signal with 1, 2, 3 and 8 points, a long run, many signals, the output modes you care about), each with its result file and an export of the stored time points with 15 or more digits. It stops if it finds concrete evidence that the file is encrypted or access-controlled. See [safety.md](safety.md).
 
 If the data must stay on your machine, do not use an agent that sends what it reads to a hosted service. Use a fully local agent, or run the tools by hand as in the sample above and give no agent the file. [safety.md](safety.md) says more.
 
