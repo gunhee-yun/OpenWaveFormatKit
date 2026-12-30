@@ -15,6 +15,8 @@ The last changes to `build.py`, `check_package.py`, `owfk_safeio.py`, `install_i
 Windows 11 (Python 3.12, MSVC): each `tests/test_*.py` and `python tests/check_setup.py` pass, with the PowerShell step. Not run there: file
 symbolic links, `build.sh`, the gcc and ASan steps, a license file that cannot be read (needs a POSIX system) and OWV. The OWV,
 `unittest discover` and user guide results in the Windows rows are from before those changes.
+After that Windows run, what `build.py` and `owfk_safeio.py` do when a failed replace cannot be undone changed again; that change has been run
+on Linux only.
 
 The viewer is OpenWaveViewer (OWV). The format is the invented sample format in `examples/synth/`.
 

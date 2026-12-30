@@ -26,6 +26,64 @@ BUILD = os.path.join(SCRIPTS, "build.py")
 CHECKPKG = os.path.join(SCRIPTS, "check_package.py")
 TEMPLATE = os.path.join(KIT, "skills", "owv-native-reader", "assets", "reader_template.c")
 
+# Runs build.py as a program with os.replace (and friends) failing as the plan says. The manifest cannot be moved in; then, for the
+# compound plans, the earlier library cannot be moved back and Ctrl-C arrives at the point the plan names.
+FAULTY = r'''
+import errno, os, runpy, sys, tempfile
+plan, script = sys.argv[1], sys.argv[2]
+sys.argv = sys.argv[2:]
+replace, lexists, mkstemp = os.replace, os.path.lexists, tempfile.mkstemp
+failed = []  # filled once the move back of the library has failed
+
+def io_error():
+    raise OSError(errno.EIO, "I/O error")
+
+def fake_replace(src, dst):
+    src, dst = str(src), str(dst)
+    if src.endswith("manifest.json") and dst.endswith(".owvplugin.json"):
+        if plan == "interrupt":
+            raise KeyboardInterrupt
+        io_error()
+    if src.endswith(".old") and dst.endswith((".so", ".dll")) and plan not in ("error", "interrupt"):
+        if plan == "restore-before":
+            raise KeyboardInterrupt
+        failed.append(src)
+        io_error()
+    if dst.endswith(".owfk-old"):
+        if plan in ("aside-before", "twice"):
+            if plan == "twice":
+                os.replace = twice
+            raise KeyboardInterrupt
+        replace(src, dst)
+        if plan == "aside-after":
+            raise KeyboardInterrupt
+        return
+    return replace(src, dst)
+
+def twice(src, dst):
+    raise KeyboardInterrupt
+
+def fake_lexists(path):
+    if failed and str(path).endswith(".old"):
+        if plan == "between" and not hasattr(fake_lexists, "done"):
+            fake_lexists.done = True  # the first look after the failure: raised inside the handler of that file
+            raise KeyboardInterrupt
+        if plan == "in-report":
+            fake_lexists.seen = getattr(fake_lexists, "seen", 0) + 1
+            if fake_lexists.seen == 3:
+                raise KeyboardInterrupt
+    return lexists(path)
+
+def fake_mkstemp(*a, **k):
+    if failed and k.get("suffix") == ".owfk-old" and plan == "aside-mkstemp":
+        raise KeyboardInterrupt
+    return mkstemp(*a, **k)
+
+os.replace, os.path.lexists, tempfile.mkstemp = fake_replace, fake_lexists, fake_mkstemp
+runpy.run_path(script, run_name="__main__")
+'''
+
+
 results = []
 
 
@@ -291,6 +349,54 @@ def main():
         o = said.getvalue()
         return rc != 0 and "FAILED" in o and "owsy.owvplugin.json" in o and "as it was" not in o and "was removed" not in o, (rc, o)
     case("install_isolated does not say it removed what it could not remove", install_cannot_remove)
+
+    driver = os.path.join(tmp, "faulty_build.py")  # build.py as it is run, with moves that fail: argv = plan, build.py, its arguments
+    with open(driver, "w") as f:
+        f.write(FAULTY)
+
+    def state_of(out):
+        """{relative path: bytes} of every file under `out`, hidden ones and work folders included."""
+        return {os.path.relpath(os.path.join(d, n), out): read(os.path.join(d, n)) for d, _, names in os.walk(out) for n in names}
+
+    def faulty(out, plan):
+        return run(driver, plan, BUILD, TEMPLATE, "--id", "owsy", "--ext", ".owsy", "--out", out, "--version", "0.2.0")
+
+    def only_copy(plan):
+        def fn():
+            out = copy("compound-" + plan)
+            lib = glob.glob(os.path.join(out, "libowsy.so")) or glob.glob(os.path.join(out, "owsy.dll"))
+            old = read(lib[0])
+            rc, o = faulty(out, plan)
+            now = state_of(out)
+            holding = [os.path.join(out, rel) for rel, data in now.items() if data == old]
+            named = [p for p in holding if p in o]
+            empty = [rel for rel, data in now.items() if rel.endswith(".owfk-old") and not data]
+            return rc != 0 and bool(named) and not empty, (rc, "holding", holding, "empty", empty, o[-700:])
+        return fn
+
+    for plan, when in (("aside-before", "before the backup is moved aside"), ("aside-after", "after the backup was moved aside"),
+                       ("aside-mkstemp", "while a name for it is made"), ("restore-before", "before the failing move back"),
+                       ("between", "between one file and the next"), ("twice", "twice"), ("in-report", "while what is left is looked up")):
+        case(f"the old library survives a failed restore with Ctrl-C {when}, and the message says where it is", only_copy(plan))
+
+    def normal():
+        out = os.path.join(tmp, "normal")
+        rc, o = build(out)
+        rc2, o2 = build(out, version="0.2.0")
+        names = sorted(os.listdir(out))
+        return rc == 0 and rc2 == 0 and len(names) == 3 and not any(n.startswith(".") for n in names), (rc, rc2, names, o2[-300:])
+    case("a build and a rebuild over it leave the library, the manifest and the package and nothing else", normal)
+
+    def plain(plan, name):
+        def fn():
+            out = copy("plain-" + plan)
+            before = state_of(out)
+            rc, o = faulty(out, plan)
+            return rc != 0 and state_of(out) == before and sorted(os.listdir(out)) == sorted(before) and "NOT put back" not in o, (rc, sorted(os.listdir(out)), o[-500:])
+        case(name, fn)
+
+    plain("error", "one failed move: everything is put back and nothing is left over")
+    plain("interrupt", "Ctrl-C during the replace: everything is put back and nothing is left over")
 
     setup = load("owfk_check_setup", os.path.join(TESTS, "check_setup.py"))
 

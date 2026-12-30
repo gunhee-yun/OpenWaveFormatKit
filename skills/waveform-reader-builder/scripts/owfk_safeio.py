@@ -276,22 +276,27 @@ class NotRestored(Refused):
         self.kept = kept
 
 
-def _set_aside(backup, target):
-    """Move a backup that could not be put back next to `target`, out of the temporary folder. Where it is afterwards."""
-    try:
-        fd, safe = tempfile.mkstemp(prefix="." + os.path.basename(target) + ".", suffix=".owfk-old", dir=os.path.dirname(os.path.abspath(target)))
-        os.close(fd)
-    except OSError:
-        return backup
+def _set_aside(backup, safe):
+    """Move a backup that could not be put back to `safe`, next to its target and out of the temporary folder. Best effort, and
+    it never raises: whoever reports looks on the disk for where the file is."""
     try:
         os.replace(backup, safe)
-        return safe
-    except OSError:
-        try:
-            os.remove(safe)
-        except OSError:
-            pass
-        return backup
+    except BaseException:  # also Ctrl-C, before or after the move
+        pass
+
+
+def _left_over(state):
+    """What a failed restore really left, read from the disk: (the files that hold the only copy of an old content, a line each)."""
+    kept, lines = [], []
+    for target, backup, placed, mode, safe in reversed(state):
+        if backup:
+            where = next((p for p in (backup, safe) if os.path.lexists(p)), None)
+            if where:
+                kept.append(where)
+                lines.append(f"{target} was NOT put back: its old content is in {where}")
+        elif placed and os.path.lexists(target):
+            lines.append(f"the new file {target} was NOT removed")
+    return kept, lines
 
 
 def publish_all(items):
@@ -303,42 +308,42 @@ def publish_all(items):
     power loss can still leave a mix)."""
     for tmp, target, rules in items:
         check_target(target, **rules)
-    state = []  # [target, backup or None, placed, old mode]
+    state = []  # [target, backup or None, placed, old mode, where the backup goes when it cannot be put back]
     try:
         for tmp, target, rules in items:
             backup, mode = None, old_mode(target)
             keep_mode(tmp, target)
             if os.path.lexists(target):
                 backup = tmp + ".old"
-            state.append([target, backup, False, mode])  # recorded before the move: Ctrl-C between the two is covered
+            safe = os.path.join(os.path.dirname(os.path.abspath(target)), f".{os.path.basename(target)}.{os.urandom(8).hex()}.owfk-old")
+            state.append([target, backup, False, mode, safe])  # recorded before the move: Ctrl-C between the two is covered
             if backup:
                 os.replace(target, backup)
             os.replace(tmp, target)
             state[-1][2] = True
     except BaseException as e:
-        kept, failed = [], []
-        for target, backup, placed, mode in reversed(state):
-            try:
-                if backup:
-                    if os.path.lexists(backup):
-                        os.replace(backup, target)
-                        after_move(target, mode)
-                elif placed:
-                    rm(target)
-            except BaseException:  # also a second Ctrl-C: go on with the other files, then say what is left
-                if backup:
-                    saved = _set_aside(backup, target)
-                    kept.append(saved)
-                    failed.append(f"{target} was NOT put back: its old content is in {saved}")
-                else:
-                    failed.append(f"the new file {target} was NOT removed")
+        try:
+            for target, backup, placed, mode, safe in reversed(state):
+                try:
+                    if backup:
+                        if os.path.lexists(backup):
+                            os.replace(backup, target)
+                            after_move(target, mode)
+                    elif placed:
+                        rm(target)
+                except BaseException:  # also a second Ctrl-C: go on with the other files, then say what is left
+                    if backup and os.path.lexists(backup):
+                        _set_aside(backup, safe)
+        except BaseException:  # a Ctrl-C between two of the steps above: what is left is read from the disk below
+            pass
+        kept, failed = _left_over(state)
         reason = f"cannot replace {e.filename or 'a file'}: {e.strerror or e}" if isinstance(e, OSError) else f"stopped by {type(e).__name__}"
         if failed:
             raise NotRestored(f"{reason}; putting the files back as they were FAILED too: {'; '.join(failed)}", kept) from e
         if isinstance(e, OSError):
             raise Refused(f"{reason}; every file was put back as it was")
         raise
-    for target, backup, placed, mode in state:
+    for target, backup, placed, mode, safe in state:
         after_move(target, mode)
         if backup:
             try:

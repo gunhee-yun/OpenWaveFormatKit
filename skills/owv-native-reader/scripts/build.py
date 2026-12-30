@@ -187,6 +187,24 @@ def old_docs(zpath, mpath, given, drop):
     return keep, []
 
 
+def old_files(work):
+    """The earlier files that are still in the work folder, read from the disk; None when it cannot be read."""
+    try:
+        return [os.path.join(work, n) for n in sorted(os.listdir(work)) if n.endswith(".old")]
+    except FileNotFoundError:
+        return []
+    except OSError:
+        return None
+
+
+def set_aside(out):
+    """The earlier files a failed restore left next to their targets in `out`, read from the disk."""
+    try:
+        return {os.path.join(out, n) for n in os.listdir(out) if n.endswith(".owfk-old")}
+    except OSError:
+        return set()
+
+
 def main(argv=None):
     safeio.console()
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -268,7 +286,8 @@ def main(argv=None):
         work = tempfile.mkdtemp(prefix=".owfk-build-", dir=a.out)  # unique and ours: the compiler writes only in here
     except OSError as e:
         sys.exit(f"build: cannot write in --out {a.out}: {e.strerror or e}")
-    unsaved = []
+    published = told = False
+    earlier = set_aside(a.out)  # left by a run before this one: not this run's to report
     try:
         work_lib = os.path.join(work, lib)
         if ms:
@@ -328,18 +347,28 @@ def main(argv=None):
                 safeio.publish_all([(work_lib, out_lib, dict(protect=[src], ours=library_checker(mpath), overwrite=a.overwrite)),
                                     (work_manifest, mpath, dict(protect=[src], ours=my_manifest, overwrite=a.overwrite)),
                                     (work_zip, zpath, dict(protect=[src], ours=my_package, overwrite=a.overwrite))])
+                published = True
         except safeio.NotRestored as e:
-            unsaved = [p for p in e.kept if os.path.dirname(p) == work]  # then the work folder holds the only copy: it stays
+            told = True
             sys.exit(f"build: {e}")
         except safeio.Refused as e:
             sys.exit(f"build: {e}")
         except (OSError, ValueError) as e:  # a file that cannot be read, or a package that would not pass the check
             sys.exit(f"build: {e}; nothing in {a.out} was changed")
     finally:
-        if not unsaved:
+        # Until the new files are all in place, an old file in the work folder may be the only copy: the disk decides, not which
+        # exception arrived (a Ctrl-C can land anywhere in the restore).
+        left = [] if published else old_files(work)
+        aside = [] if published or told else sorted(set_aside(a.out) - earlier)  # a Ctrl-C cut the report short
+        if aside:
+            print(f"build: earlier files that were not put back are in {', '.join(aside)}", file=sys.stderr)
+        if left == []:
             shutil.rmtree(work, ignore_errors=True)
-        if not unsaved and os.path.exists(work):  # Windows: the old library was moved here and is still loaded by another program
-            print(f"build: could not remove the work folder {work} (a program still has a file in it open); delete it when that program is closed", file=sys.stderr)
+            if os.path.exists(work):  # Windows: the old library was moved here and is still loaded by another program
+                print(f"build: could not remove the work folder {work} (a program still has a file in it open); delete it when that program is closed", file=sys.stderr)
+        elif not told:
+            print(f"build: the work folder {work} was kept: it holds earlier files that may be the only copy"
+                  f"{': ' + ', '.join(left) if left else ''}", file=sys.stderr)
     if keep:
         print(f"build: kept in the package from the earlier one: {', '.join(sorted(keep))}")
     if removed:
