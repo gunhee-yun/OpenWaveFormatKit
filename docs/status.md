@@ -4,7 +4,9 @@
 
 | Platform | Result |
 |---|---|
-| Windows 11, Python 3.12, MSVC Build Tools 2022 | `python tests/check_setup.py --owv <OWV folder>`: all checks pass |
+| Windows 11, Python 3.12, MSVC Build Tools 2022 | `python tests/check_setup.py --owv <OWV folder>`: all checks pass; each `tests/test_*.py` and both `unittest discover` forms pass (steps that need gcc, a POSIX shell or symbolic links are skipped) |
+| Windows 11, the same, kit in a folder with spaces and Korean letters | each `tests/test_*.py` and `python tests/check_setup.py` (without OWV) pass |
+| Windows 11, the same, PowerShell and cmd | the `python` commands of the user guide, `variants.py`, `dump.py` views and `--stats` run with the results shown there; in cmd the setup and copy blocks need cmd commands (`mkdir`, `xcopy`, `copy`) |
 | Linux x86_64 (Rocky Linux 9), Python 3.12, gcc 11 | `python3 tests/check_setup.py --owv <OWV folder>`: all checks pass (the PowerShell step is skipped) |
 | Linux x86_64, Python 3.9 | `python3 tests/check_setup.py`: all checks pass (without OWV) |
 | Claude Code 2.1.358, Codex 0.172.0 | all three skills are found when copied into the project |
@@ -25,7 +27,6 @@ The viewer is OpenWaveViewer (OWV). The format is the invented sample format in 
 - Real EDA waveform formats: the kit was run on the sample format only.
 - AC (complex) data and several datasets in one file.
 - Large files (above 4 GiB or 10 million samples), many thousands of signals.
-- `variants.py`, `dump.py` views and `--stats` on Windows.
 - `asan_harness.c` is for gcc on Linux. With MSVC it was not built: MSVC has no weak symbols, which the harness uses for the optional
   `owv_sniff`, and no UndefinedBehaviorSanitizer. On Windows, dump each damaged copy and compare.
 - macOS, ARM, 32-bit, big-endian, clang, other Linux distributions.
