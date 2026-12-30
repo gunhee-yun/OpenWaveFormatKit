@@ -79,6 +79,8 @@ def flush(out, overwrite):
         safeio.publish_all(items)
         for st in staged:
             st.done = True
+    except safeio.NotRestored as e:
+        sys.exit(f"gen_synth: cannot write the files: {e}")
     except (safeio.Refused, OSError) as e:
         sys.exit(f"gen_synth: cannot write the files: {e}; every file in {out} is as it was")
     finally:

@@ -268,6 +268,7 @@ def main(argv=None):
         work = tempfile.mkdtemp(prefix=".owfk-build-", dir=a.out)  # unique and ours: the compiler writes only in here
     except OSError as e:
         sys.exit(f"build: cannot write in --out {a.out}: {e.strerror or e}")
+    unsaved = []
     try:
         work_lib = os.path.join(work, lib)
         if ms:
@@ -327,13 +328,17 @@ def main(argv=None):
                 safeio.publish_all([(work_lib, out_lib, dict(protect=[src], ours=library_checker(mpath), overwrite=a.overwrite)),
                                     (work_manifest, mpath, dict(protect=[src], ours=my_manifest, overwrite=a.overwrite)),
                                     (work_zip, zpath, dict(protect=[src], ours=my_package, overwrite=a.overwrite))])
+        except safeio.NotRestored as e:
+            unsaved = [p for p in e.kept if os.path.dirname(p) == work]  # then the work folder holds the only copy: it stays
+            sys.exit(f"build: {e}")
         except safeio.Refused as e:
             sys.exit(f"build: {e}")
         except (OSError, ValueError) as e:  # a file that cannot be read, or a package that would not pass the check
             sys.exit(f"build: {e}; nothing in {a.out} was changed")
     finally:
-        shutil.rmtree(work, ignore_errors=True)
-        if os.path.exists(work):  # Windows: the old library was moved here and is still loaded by another program
+        if not unsaved:
+            shutil.rmtree(work, ignore_errors=True)
+        if not unsaved and os.path.exists(work):  # Windows: the old library was moved here and is still loaded by another program
             print(f"build: could not remove the work folder {work} (a program still has a file in it open); delete it when that program is closed", file=sys.stderr)
     if keep:
         print(f"build: kept in the package from the earlier one: {', '.join(sorted(keep))}")

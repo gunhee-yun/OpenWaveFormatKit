@@ -105,7 +105,9 @@ python <skills>/owv-native-reader/scripts/check_package.py build/ID.owvplugin.zi
    - If you cannot tell which of the two you are, ask once; while that is open, treat yourself as one that sends.
    - For an AI that sends: if the user says the data must stay local, or does not know, stop. Do not read, print or summarise the file. Tell the
      user to use a fully local agent, or to run the tools by hand, and say that nothing was read.
-ent, display name, axis name and unit,
+2. **Digest.** Read `references/abi-digest.md` (2 pages). The normative text is `references/reader-spec.md`; the C contract is
+   `references/owv_plugin.h` (and `owv_time.h` for integer time). The copies are pinned, see `references/PINNED.md`.
+3. **Template.** Copy `assets/reader_template.c` to the work folder as `<id>.c` and replace the parts marked `[FORMAT]`: the layout comment, display name, axis name and unit,
    `parse_file`, `decode_range`, `sniff_score`. The id and extension come from the build command (step 4 (Build)).
    - The template computes x as `t0 + i*dt` and reads each signal as one contiguous block.
    - If the file stores its own x values or interleaves the signals, replace `decode_range()` and the block loop in `owv_read()`.

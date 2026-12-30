@@ -176,6 +176,104 @@ def main():
     else:
         case("a license file that cannot be read: one sentence, non-zero exit, nothing changed", unreadable(lambda p: ("--doc", p), "doc"))
 
+    safeio = load("owfk_safeio_pkg", os.path.join(SCRIPTS, "owfk_safeio.py"))
+
+    def failing_replace(fail):
+        real = os.replace
+
+        def fake(src, dst):
+            if fail(str(src), str(dst)):
+                raise PermissionError(13, "Permission denied", str(dst))
+            return real(src, dst)
+
+        os.replace = fake
+        return real
+
+    def pair(name):
+        d = os.path.join(tmp, name)
+        os.makedirs(os.path.join(d, "work"))
+        items = []
+        for n in ("a", "b"):
+            for path, text in ((os.path.join(d, n), "old " + n), (os.path.join(d, "work", n), "new " + n)):
+                with open(path, "w") as f:
+                    f.write(text)
+            items.append((os.path.join(d, "work", n), os.path.join(d, n), dict(overwrite=True)))
+        return d, items
+
+    def old_copies(d, text):
+        return [p for p in glob.glob(os.path.join(d, "**", "*"), recursive=True) + glob.glob(os.path.join(d, "**", ".*"), recursive=True)
+                if os.path.isfile(p) and read(p) == text.encode()]
+
+    def rollback(name, fail):
+        def fn():
+            d, items = pair(name)
+            real = failing_replace(lambda src, dst: fail(d, src, dst))
+            try:
+                safeio.publish_all(items)
+                return False, "no error"
+            except safeio.Refused as e:
+                message = str(e)
+            finally:
+                os.replace = real
+            shutil.rmtree(os.path.join(d, "work"), ignore_errors=True)  # what a caller does next
+            saved = old_copies(d, "old a")
+            ok = "put back as it was" not in message and "NOT" in message and len(saved) == 1 and saved[0] in message
+            return ok, (message, saved)
+        return fn
+
+    def b_and_restore_of_a(d, src, dst):  # the second file cannot be moved in, and the first cannot be moved back
+        return (src == os.path.join(d, "work", "b")) or (dst == os.path.join(d, "a") and src != os.path.join(d, "work", "a"))
+
+    case("a failed replace whose old file cannot be put back says so, keeps the copy and names it", rollback("noback", b_and_restore_of_a))
+
+    def build_keeps_copy():
+        out = copy("inprocess")
+        lib = [n for n in os.listdir(out) if n.endswith((".so", ".dll"))][0]
+        old = read(os.path.join(out, lib))
+        mod = load("owfk_build_pkg", BUILD)
+
+        def fail(src, dst):  # the manifest cannot be moved in, and nothing can be moved out of the work folder afterwards
+            return (".owfk-build-" in src and src.endswith("manifest.json")) or (".owfk-build-" in src and dst.startswith(out) and (src.endswith(".old") or ".owfk-old" in dst))
+
+        real = failing_replace(fail)
+        said = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(said), warnings.catch_warnings():
+                warnings.simplefilter("ignore")
+                try:
+                    mod.main([TEMPLATE, "--id", "owsy", "--ext", ".owsy", "--out", out, "--version", "0.2.0"])
+                    message = ""
+                except SystemExit as e:
+                    message = str(e.code)
+        finally:
+            os.replace = real
+        saved = [p for p in glob.glob(os.path.join(out, "**", "*"), recursive=True) + glob.glob(os.path.join(out, ".*", "*"))
+                 if os.path.isfile(p) and read(p) == old and os.path.basename(p) != lib]
+        return bool(message) and "NOT" in message and bool(saved) and any(p in message for p in saved), (message, saved, said.getvalue())
+    case("build.py does not delete the only copy of the old library when it cannot put it back", build_keeps_copy)
+
+    def install_cannot_remove():
+        inst = load("owfk_install_pkg", os.path.join(SCRIPTS, "install_isolated.py"))
+        inst.loaded_library = lambda lib: None  # the load is not shown: the installation is taken back
+        target = os.path.join(tmp, "installed")
+        real = os.remove
+
+        def no_remove(path, *a, **k):
+            if str(path).startswith(target):
+                raise PermissionError(13, "Permission denied", str(path))
+            return real(path, *a, **k)
+
+        os.remove = no_remove
+        said = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(said):
+                rc = inst.main([first, "--id", "owsy", "--target", target])
+        finally:
+            os.remove = real
+        o = said.getvalue()
+        return rc != 0 and "FAILED" in o and "owsy.owvplugin.json" in o and "as it was" not in o and "was removed" not in o, (rc, o)
+    case("install_isolated does not say it removed what it could not remove", install_cannot_remove)
+
     shutil.rmtree(tmp, ignore_errors=True)
     print(f"\n{sum(results)}/{len(results)} passed")
     return 0 if all(results) else 1

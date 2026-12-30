@@ -213,18 +213,27 @@ def main(argv=None):
     made_dirs, made_files = [], []  # what THIS run created: the only things it ever removes again
 
     def undo():
+        """Remove what this run created. What to say about it: that it was removed, or what is still there."""
+        left = []
         for f in reversed(made_files):
             try:
                 os.remove(f)
-            except OSError:
+            except FileNotFoundError:
                 pass
+            except OSError:
+                left.append(str(f))
         for d in reversed(made_dirs):
             try:
                 os.rmdir(d)  # only when empty
-            except OSError:
+            except FileNotFoundError:
                 pass
+            except OSError:
+                left.append(str(d))
         made_files.clear()
         made_dirs.clear()
+        if left:
+            return f"removing what this run created FAILED for: {', '.join(left)}; delete it by hand"
+        return f"what this run created was removed again: {target} is as it was before"
 
     ok = False
     try:
@@ -245,24 +254,26 @@ def main(argv=None):
             try:
                 safeio.copy_atomic(src, dst)  # refuses an existing dst: the target folder was empty, so nothing of yours is replaced
             except (safeio.Refused, OSError) as e:
-                sys.exit(f"install_isolated: cannot install {dst.name}: {e}; what this run created in {target} was removed again")
+                sys.exit(f"install_isolated: cannot install {dst.name}: {e}; {undo()}")
             made_files.append(dst)
         print(f"installed into {dest}\n")
         loaded = loaded_library(dest / lib_name)
         want = sha256(lib_src)
         if loaded is None or not os.path.samefile(loaded[0], dest / lib_name) or loaded[1] != want:
-            undo()
+            removed = undo()
             print(f"NOT VERIFIED: the library that loads from {dest / lib_name} is not shown to be the one just built from {lib_src}\n"
                   f"  built  SHA-256 {want}\n  loaded {loaded and loaded[0]}\n  loaded SHA-256 {loaded and loaded[1]}\n"
-                  f"  ({loaded_error})\n  The installation was removed again: {target} is as it was before.", file=sys.stderr)
+                  f"  ({loaded_error})\n  {removed}.", file=sys.stderr)
             return 1
         said = ("equal to the library in the build folder and to the SHA-256 its manifest records" if recorded is not None else
                 "equal to the library in the build folder; the manifest records no SHA-256, so nothing more was compared")
         print(f"verified: the library loaded is {loaded[0]}\n  SHA-256 {loaded[1]} ({said})\n")
         ok = True
     finally:
-        if not ok:
-            undo()
+        if not ok and (made_files or made_dirs):  # an error or Ctrl-C that has not reported yet
+            said = undo()
+            if "FAILED" in said:
+                print(f"install_isolated: {said}", file=sys.stderr)
     home = target / "home"
     if not shown(str(target)) or not shown(loaded[0]):
         print(f"note: this output ({sys.stdout.encoding}) cannot show every letter of these paths: a \\x.., \\u.... or \\U........ in a path above stands for "

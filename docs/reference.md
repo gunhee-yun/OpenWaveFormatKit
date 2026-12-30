@@ -96,7 +96,7 @@ This is about your files on disk. It is not the rule on encryption and access co
 Every tool that writes (`dump.py --out`, `build.py`, `install_isolated.py`, `gen_synth.py`) writes to a new temporary file in the target's folder and moves
 it into place only when the whole result exists. It replaces an existing file only when it can prove the bytes there are what the tool wrote earlier,
 or when you pass `--overwrite`. `--overwrite` decides what may be replaced, never whether a failed run may replace it: a run that does not exit 0
-replaces nothing. Several files (library, manifest, zip) are restored if a step fails, which is not a single atomic step. Inputs, the library and the source file are never replaced. Details and the reasons are in [safety.md](safety.md).
+replaces nothing. Several files (library, manifest, zip) are restored if a step fails, which is not a single atomic step; a restore that fails is reported, with the place of the old content. Inputs, the library and the source file are never replaced. Details and the reasons are in [safety.md](safety.md).
 
 ## The reader interface
 
