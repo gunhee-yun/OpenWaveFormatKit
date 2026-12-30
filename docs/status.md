@@ -12,7 +12,7 @@
 | Claude Code 2.1.358, Codex 0.172.0 | all three skills are found when copied into the project |
 
 The Windows rows were run before the last changes to `build.py`, `check_package.py`, `owfk_safeio.py`, `install_isolated.py`, `probe.py` and
-`check_setup.py`; those changes have been run on Linux only. The Python 3.9 row is from before them too.
+`check_setup.py`; those changes have been run on Linux only.
 
 The viewer is OpenWaveViewer (OWV). The format is the invented sample format in `examples/synth/`.
 
