@@ -302,7 +302,7 @@ def main():
 
     def names_skipped():
         setup.results[:], setup.skipped[:] = [True, True], []
-        setup.skip("The window check", "Windows only")
+        said(lambda: setup.skip("The window check", "Windows only"))
         rc, o = said(setup.finish)
         last = o.strip().splitlines()[-1]
         return rc == 0 and last.startswith("READY") and "all" not in last and "The window check" in last, (rc, o)
