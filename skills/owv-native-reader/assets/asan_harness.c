@@ -9,6 +9,9 @@
  * One line per file: the refusal code, or OK with a hash of every name, unit and sample. A memory error stops the run
  * with a report; the file named last on stderr caused it. A changed copy that is OK with another hash than the good
  * file is damage that went unnoticed. Analog signals only.
+ *
+ * gcc on Linux only. It does not build as it is with MSVC, which has no weak symbols (`#pragma weak`), and MSVC has no
+ * UndefinedBehaviorSanitizer. With MSVC, dump each damaged copy and compare instead.
  */
 #include <inttypes.h>
 #include <stdio.h>
