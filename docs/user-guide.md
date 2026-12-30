@@ -279,7 +279,7 @@ You need an OWV version that has **Settings > Reader Manager > Import package**.
 
 - **Install:** choose **Settings > Reader Manager > Import package** and pick the `.owvplugin.zip`. OWV shows where it came from, its id, version, file types and hash, and asks you to approve it. If OWV ships a reader with the same id, you choose which one to use. The shipped file is not changed.
 - **Stays installed:** the reader is still there after OWV restarts.
-- **Replace:** raise `--version`, build again and import the new package.
+- **Replace:** raise `--version`, build again and import the new package. The license documents of the package stay in it (see [Give a reader to others](#give-a-reader-to-others)).
 - **Approve again:** any change to the library or the manifest asks again, also under the same version. The same bytes are not asked again. Cancel keeps what you had.
 - **Remove or go back:** select the row in the Reader Manager. **Revoke approval** removes the reader; **Revert to previous** and **Use bundled** go back to another copy. Reload files that are already open.
 - **Check which copy read your file:** the Readers table shows the library path, version, SHA-256 and why. If a built-in or shipped reader opened the file, yours was not tested.
@@ -312,7 +312,10 @@ this kit and OWV's headers. Put the license and notice texts into the zip:
 python ../owfk/skills/owv-native-reader/scripts/build.py myfmt.c --id myfmt --ext .myf --out build --doc ../owfk/LICENSE --doc ../owfk/NOTICE
 ```
 
-Add the texts of other libraries the same way, under their own names (`LICENSE-name.txt`), and say which files you changed. `--license` sets the
+Add the texts of other libraries the same way, under their own names (`LICENSE-name.txt`), and say which files you changed. The documents stay in
+the package when you build again into the same folder: `--doc` replaces the one of the same name, `--drop-docs` leaves the earlier ones out. When
+they cannot be kept (the package was changed, cannot be read, or is gone although the manifest records them), the build stops before replacing
+anything and names them. `--license` sets the
 label OWV shows (default: `not stated`). The zip is optional. `check_package.py` checks its structure only: it gives no right to distribute and no
 guarantee that the reader is safe to run. OWV installs the library and the manifest; keep the license texts with the zip you pass on.
 

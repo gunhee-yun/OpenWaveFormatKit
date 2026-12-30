@@ -21,6 +21,12 @@ SUFFIX = ".owvplugin.json"
 MAX_ENTRIES, MAX_BYTES = 16, 256 * 1024 * 1024
 
 
+def is_doc(name):
+    """A license, notice or readme text file, by its name."""
+    _, dot, ending = name.lower().rpartition(".")
+    return name.lower().startswith(("license", "notice", "readme")) and (not dot or ending in ("txt", "md"))
+
+
 def check(path):
     """The manifest of a good package; ValueError with the reason otherwise."""
     with zipfile.ZipFile(path) as z:
@@ -64,9 +70,7 @@ def check(path):
             if not isinstance(hashes, dict) or hashes.get(name) != hashlib.sha256(z.read(name)).hexdigest():
                 raise ValueError(f"the SHA-256 of {name} is missing or does not match")
         for name in names:
-            _, dot, ending = name.lower().rpartition(".")
-            doc = name.lower().startswith(("license", "notice", "readme")) and (not dot or ending in ("txt", "md"))
-            if name != manifests[0] and name not in libs.values() and not doc:
+            if name != manifests[0] and name not in libs.values() and not is_doc(name):
                 raise ValueError(f"unexpected file {name}")
     return m
 

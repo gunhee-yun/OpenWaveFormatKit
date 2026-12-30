@@ -24,6 +24,9 @@ now and only those other libraries that an intact manifest of this tool listed w
 The source file is never replaced. Without --overwrite a read-only file or a link is not replaced.
 --doc adds a license, notice or readme text file of yours to the package (only to the zip, under its own file name, which must start with
 license, notice or readme and end in .txt, .md or nothing). The script does not know which texts your reader needs: that depends on the code in it.
+The documents already in the package in --out stay when you build again: a --doc file replaces the one of the same name, --drop-docs leaves all
+of the earlier ones out. When they cannot be kept (the package was changed, cannot be read, or is gone although the manifest records them) the
+run stops before anything is replaced and names them.
 Two builds into one folder at the same time take turns (a lock file .owfk-build.lock while the files are moved), so the library and the
 manifest always come from one build. The manifest lists the library of the other system only when an intact manifest of this tool listed it
 at the same version and its sha256 is still the file's (so it was built by this tool, on its system, into this folder); otherwise it
@@ -146,6 +149,44 @@ def my_package(path):
         return False
 
 
+def recorded_docs(mpath):
+    """The document names the manifest at `mpath` records, also when it was edited since (the names are what a build could lose)."""
+    try:
+        with open(mpath, encoding="utf-8") as f:
+            return sorted(json.load(f).get("package_docs_sha256") or ())
+    except (OSError, ValueError, TypeError, AttributeError):
+        return []
+
+
+def old_docs(zpath, mpath, given, drop):
+    """(keep, removed): the documents of the package already in --out. keep = {name: bytes} to put into the new package beside the
+    `given` ones (a given file replaces the one of the same name); removed = the names that --drop-docs takes out. Refused when a
+    document would be lost without the caller saying so: the package here is not one this tool can prove it wrote, or cannot be
+    read, or is gone although the manifest records documents."""
+    new = {name.lower() for name in given}
+    keep, there, why = {}, set(recorded_docs(mpath)), "the package is not in --out"
+    if os.path.lexists(zpath):
+        ours = my_package(zpath)
+        try:
+            with zipfile.ZipFile(zpath) as z:
+                for name in z.namelist():
+                    if check_package.is_doc(name):
+                        there.add(name)
+                        if ours:
+                            keep[name] = z.read(name)
+            why = "the package in --out was changed, or this tool did not make it"
+        except (OSError, ValueError, RuntimeError, NotImplementedError, zipfile.BadZipFile) as e:
+            why = f"the package {zpath} cannot be read: {e}"
+    if drop:
+        return {}, sorted(n for n in there if n.lower() not in new)
+    keep = {name: data for name, data in keep.items() if name.lower() not in new}
+    lost = sorted(n for n in there if n.lower() not in new and n not in keep)
+    if lost:
+        raise safeio.Refused(f"the documents {', '.join(lost)} of the package cannot be kept ({why}); nothing was changed. "
+                             "Give each of them again with --doc FILE, or pass --drop-docs to build a package without them.")
+    return keep, []
+
+
 def main(argv=None):
     safeio.console()
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -156,7 +197,8 @@ def main(argv=None):
     ap.add_argument("--name", default=None)
     ap.add_argument("--version", default="0.1.0", help="plugin version, reported by the library and written to the manifest: raise it with every fix")
     ap.add_argument("--license", default="not stated", help="shown by OWV; it is a label only and grants or checks nothing")
-    ap.add_argument("--doc", action="append", default=[], help="a license, notice or readme file to put into the package (may be given again)")
+    ap.add_argument("--doc", action="append", default=[], help="a license, notice or readme file to put into the package (may be given again); those already there stay")
+    ap.add_argument("--drop-docs", action="store_true", help="do not carry the documents of the earlier package over: only the --doc files of this run go in")
     ap.add_argument("--include", default=DEFAULT_INCLUDE, help="folder holding owv_plugin.h")
     ap.add_argument("--cc", default=None)
     ap.add_argument("--overwrite", action="store_true", help="replace a library or manifest of the same name in --out even when this tool did not make it (never the source file)")
@@ -190,7 +232,11 @@ def main(argv=None):
             sys.exit(f"build: --doc {path} is not a file")
         if name.lower() in (other.lower() for other in docs):
             sys.exit(f"build: two --doc files are named {name}")
-        docs[name] = os.path.abspath(path)
+        try:  # read now: a file that cannot be read stops the run before anything is built
+            with open(path, "rb") as f:
+                docs[name] = f.read()
+        except OSError as e:
+            sys.exit(f"build: cannot read --doc {path}: {e.strerror or e}; nothing was changed")
     try:
         os.makedirs(a.out, exist_ok=True)  # --out itself is what you asked for
     except OSError as e:
@@ -199,6 +245,7 @@ def main(argv=None):
         safeio.check_target(out_lib, protect=[src], ours=library_checker(mpath), overwrite=a.overwrite)
         safeio.check_target(mpath, protect=[src], ours=my_manifest, overwrite=a.overwrite)
         safeio.check_target(zpath, protect=[src], ours=my_package, overwrite=a.overwrite)
+        old_docs(zpath, mpath, docs, a.drop_docs)
     except safeio.Refused as e:
         other = f"lib{a.id}.so" if win else f"{a.id}.dll"
         hint = ""
@@ -261,10 +308,8 @@ def main(argv=None):
                     "platforms": [{"windows": "win32", "linux": "linux"}[k] for k in libs], "license": a.license, "capabilities": ["reader"],
                     "extensions": [a.ext], "format_label": f"{a.name or a.id} (*{a.ext})",
                 }
-                texts = {}
-                for name, path in docs.items():
-                    with open(path, "rb") as f:
-                        texts[name] = f.read()
+                keep, removed = old_docs(zpath, mpath, docs, a.drop_docs)  # again, now that no other build can write
+                texts = {**keep, **docs}
                 if texts:  # so that a later build can prove this package is its own
                     manifest["package_docs_sha256"] = {name: hashlib.sha256(data).hexdigest() for name, data in texts.items()}
                 with open(work_manifest, "w", encoding="utf-8", newline="\n") as f:
@@ -284,10 +329,16 @@ def main(argv=None):
                                     (work_zip, zpath, dict(protect=[src], ours=my_package, overwrite=a.overwrite))])
         except safeio.Refused as e:
             sys.exit(f"build: {e}")
+        except (OSError, ValueError) as e:  # a file that cannot be read, or a package that would not pass the check
+            sys.exit(f"build: {e}; nothing in {a.out} was changed")
     finally:
         shutil.rmtree(work, ignore_errors=True)
         if os.path.exists(work):  # Windows: the old library was moved here and is still loaded by another program
             print(f"build: could not remove the work folder {work} (a program still has a file in it open); delete it when that program is closed", file=sys.stderr)
+    if keep:
+        print(f"build: kept in the package from the earlier one: {', '.join(sorted(keep))}")
+    if removed:
+        print(f"build: removed from the package (--drop-docs): {', '.join(removed)}")
     print(f"built {out_lib}\nmanifest {os.path.abspath(mpath)}\npackage {os.path.abspath(zpath)}")
     return 0
 

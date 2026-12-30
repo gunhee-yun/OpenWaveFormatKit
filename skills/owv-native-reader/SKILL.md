@@ -122,7 +122,8 @@ python <skills>/owv-native-reader/scripts/check_package.py build/ID.owvplugin.zi
    - If the compiler fails, fix the source; nothing in `build/` was changed.
    - Before the user gives the library or the zip to others: list what is compiled in (this template and the OWV headers, both Apache-2.0, and each
      library or piece of code), with its source, version and license. Put the license and notice texts that these ask for into the zip with
-     `--doc FILE` (the file name starts with `license`, `notice` or `readme`; for the template: the kit's `LICENSE` and `NOTICE`), and mark the files
+     `--doc FILE` (the file name starts with `license`, `notice` or `readme`; for the template: the kit's `LICENSE` and `NOTICE`; later builds into the
+     same folder keep them, `--drop-docs` leaves them out only when the user wants that), and mark the files
      you changed where the license asks for it. `--license` is only a label that OWV shows: set it to what fits this reader. Do not call every
      reader Apache-2.0. If you cannot tell whether it may be given away, ask the user. A package that passes `check_package.py` has the right
      structure only; that says nothing about the right to distribute it or about whether it is safe to run.

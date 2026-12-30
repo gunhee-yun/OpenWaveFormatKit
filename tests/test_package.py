@@ -1,0 +1,191 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""The package keeps its license documents, a failed replace says what it could not put back, and nothing left out is called passed.
+
+    python tests/test_package.py             OWFK_KIT=<kit folder> tests another copy of the kit
+
+Needs a C compiler (it builds the example reader a few times). Exit 0 = all pass.
+"""
+import contextlib
+import glob
+import importlib.util
+import io
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import warnings
+import zipfile
+
+sys.dont_write_bytecode = True
+TESTS = os.path.dirname(os.path.abspath(__file__))
+KIT = os.environ.get("OWFK_KIT") or os.path.dirname(TESTS)
+SCRIPTS = os.path.join(KIT, "skills", "owv-native-reader", "scripts")
+BUILD = os.path.join(SCRIPTS, "build.py")
+CHECKPKG = os.path.join(SCRIPTS, "check_package.py")
+TEMPLATE = os.path.join(KIT, "skills", "owv-native-reader", "assets", "reader_template.c")
+
+results = []
+
+
+def case(name, fn):
+    try:
+        ok, detail = fn()
+    except BaseException as e:  # a crash in the tool or the test is a failure, not a stop
+        ok, detail = False, f"{type(e).__name__}: {e}"
+    results.append(bool(ok))
+    print(("PASS " if ok else "FAIL ") + name + ("" if ok else f" -> {str(detail)[-500:]}"))
+
+
+def run(*cmd):
+    r = subprocess.run([sys.executable, "-I", *map(str, cmd)], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
+    return r.returncode, r.stdout + r.stderr
+
+
+def build(out, *extra, version="0.1.0"):
+    return run(BUILD, TEMPLATE, "--id", "owsy", "--ext", ".owsy", "--out", out, "--version", version, *extra)
+
+
+def package(out):
+    return os.path.join(out, "owsy.owvplugin.zip")
+
+
+def docs_in(out):
+    with zipfile.ZipFile(package(out)) as z:
+        return {n: z.read(n).decode("utf-8") for n in z.namelist() if n.lower().startswith(("license", "notice", "readme"))}
+
+
+def rewrite(path, change):
+    """The zip at `path` with change(entries) applied."""
+    with zipfile.ZipFile(path) as z:
+        entries = {n: z.read(n) for n in z.namelist()}
+    change(entries)
+    with zipfile.ZipFile(path, "w") as z:
+        for name, data in entries.items():
+            z.writestr(name, data)
+
+
+def read(path):
+    with open(path, "rb") as f:
+        return f.read()
+
+
+def load(name, path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def main():
+    tmp = tempfile.mkdtemp(prefix="owfk-pkg-")
+    texts = {}
+    for name in ("LICENSE", "NOTICE"):
+        texts[name] = os.path.join(tmp, name)
+        with open(texts[name], "w") as f:
+            f.write("text of " + name)
+    both = ("--doc", texts["LICENSE"], "--doc", texts["NOTICE"])
+    want = {"LICENSE": "text of LICENSE", "NOTICE": "text of NOTICE"}
+    first = os.path.join(tmp, "first")
+    rc, o = build(first, *both)
+    assert rc == 0, o
+
+    def copy(name):
+        out = os.path.join(tmp, name)
+        shutil.copytree(first, out)
+        return out
+
+    def snapshot(out):
+        return {n: read(os.path.join(out, n)) for n in sorted(os.listdir(out))}
+
+    def kept():
+        out = copy("kept")
+        rc, o = build(out, version="0.2.0")
+        return rc == 0 and docs_in(out) == want and run(CHECKPKG, package(out))[0] == 0, (rc, o, docs_in(out))
+    case("a build at a new version keeps the license documents of its package", kept)
+
+    def one_new():
+        out, new = copy("onenew"), os.path.join(tmp, "new", "NOTICE")
+        os.makedirs(os.path.dirname(new))
+        with open(new, "w") as f:
+            f.write("second notice")
+        rc, o = build(out, "--doc", new, version="0.2.0")
+        return rc == 0 and docs_in(out) == {"LICENSE": "text of LICENSE", "NOTICE": "second notice"}, (rc, o)
+    case("a new document replaces the one of the same name; the others stay", one_new)
+
+    def dropped():
+        out = copy("dropped")
+        rc, o = build(out, "--drop-docs", version="0.2.0")
+        return rc == 0 and docs_in(out) == {} and "LICENSE" in o, (rc, o)
+    case("--drop-docs removes them, and says which", dropped)
+
+    def refused(name, change, *extra, names=("LICENSE", "NOTICE")):
+        def fn():
+            out = copy(name)
+            change(out)
+            before = snapshot(out)
+            rc, o = build(out, *extra, version="0.2.0")
+            ok = rc != 0 and all(n in o for n in names) and "--drop-docs" in o and "Traceback" not in o and snapshot(out) == before
+            return ok, (rc, o)
+        return fn
+
+    def edit_package(out):
+        rewrite(package(out), lambda e: e.update({"LICENSE": b"changed by hand"}))
+
+    case("--overwrite of a package somebody changed stops before replacing and names its documents", refused("edited", edit_package, "--overwrite"))
+    case("a package deleted while the manifest records documents: the build stops and names them", refused("gone", lambda out: os.remove(package(out))))
+
+    def broken():
+        def spoil(out):
+            with open(package(out), "wb") as f:
+                f.write(b"not a zip")
+        return refused("broken", spoil, "--overwrite")()
+    case("a package that cannot be read: the build stops and names the recorded documents", broken)
+
+    def checker(name, change):
+        def fn():
+            out = copy(name)
+            rewrite(package(out), change)
+            rc, o = run(CHECKPKG, package(out))
+            return rc == 1 and "LICENSE" in o and "Traceback" not in o, (rc, o)
+        return fn
+
+    case("check_package refuses a package whose LICENSE was removed", checker("removed", lambda e: e.pop("LICENSE")))
+    case("check_package refuses a package whose LICENSE was changed", checker("changed", lambda e: e.update({"LICENSE": b"other"})))
+    case("check_package refuses a LICENSE under another case of its name", checker("recased", lambda e: e.update({"license": e.pop("LICENSE")})))
+    case("check_package refuses a document that was added next to the recorded ones", checker("added", lambda e: e.update({"README-LICENSE": b"x", "LICENSE-x": b"y"})))
+
+    def unreadable(arguments, what):
+        def fn():
+            out = copy("unreadable-" + what)
+            path = os.path.join(tmp, "locked-" + what, "LICENSE")
+            os.makedirs(os.path.dirname(path))
+            with open(path, "w") as f:
+                f.write("x")
+            os.chmod(path, 0)
+            before = snapshot(out)
+            rc, o = build(out, *arguments(path), version="0.2.0")
+            os.chmod(path, 0o600)
+            lines = [ln for ln in o.splitlines() if ln.strip()]
+            return rc != 0 and len(lines) == 1 and "cannot read" in lines[0] and path in lines[0] and snapshot(out) == before, (rc, o)
+        return fn
+
+    if os.name == "nt" or os.geteuid() == 0:
+        print("SKIP a license file that cannot be read (needs a POSIX account that is not root)")
+    else:
+        case("a license file that cannot be read: one sentence, non-zero exit, nothing changed", unreadable(lambda p: ("--doc", p), "doc"))
+
+    shutil.rmtree(tmp, ignore_errors=True)
+    print(f"\n{sum(results)}/{len(results)} passed")
+    return 0 if all(results) else 1
+
+
+def load_tests(loader, tests, pattern):  # python -m unittest: the whole script, in its own process (tests/as_unittest.py)
+    sys.path.insert(0, TESTS)
+    from as_unittest import suite
+    return suite(__file__)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
