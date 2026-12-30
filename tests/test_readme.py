@@ -12,6 +12,7 @@ product (FSDB, PSFXL); README, guide and the three SKILL.md say that the kit hol
 CSV part keeps the old verification words out; after the install commands of the guide are run in a temporary project, every file that an installed
 skill document names is there (nothing points into the kit); no cache file is tracked and .gitignore lists them. No compiler needed. Exit 0 = all pass.
 """
+import atexit
 import os
 import re
 import shlex
@@ -27,6 +28,7 @@ SAMPLE = os.path.join(KIT, "examples", "synth", "sample")
 sys.path.insert(0, TESTS)
 from owfk_ps import powershell_env  # noqa: E402
 TMP = tempfile.mkdtemp(prefix="owfk-readme-")
+atexit.register(shutil.rmtree, TMP, True)
 GUIDE = os.path.join("docs", "user-guide.md")
 REFERENCE = os.path.join("docs", "reference.md")
 DOCS = ["README.md", GUIDE, REFERENCE]
@@ -309,7 +311,7 @@ def main():
     for d, dirs, files in os.walk(KIT):
         dirs[:] = [x for x in dirs if x != ".git"]
         for fn in files:
-            if fn.endswith((".md", ".py", ".sh")) and fn not in ("test_readme.py", "test_compare_csv.py", "test_compare_prop.py", "RELEASE_CHECKLIST.md", "PROVENANCE.md"):
+            if fn.endswith((".md", ".py", ".sh")) and fn not in ("test_readme.py", "compare_csv_checks.py", "compare_prop_checks.py", "RELEASE_CHECKLIST.md", "PROVENANCE.md"):
                 body = open(os.path.join(d, fn), encoding="utf-8", errors="replace").read()
                 hits += [(fn, w) for w in old_words if w in body]
     case("no document or script of the kit uses the words of the old CSV verification scheme", not hits, hits)
@@ -320,6 +322,12 @@ def main():
     case("no cache or build file is tracked by git", not [f for f in tracked if "__pycache__" in f or f.endswith((".pyc", ".dll", ".so", ".obj"))], [f for f in tracked if "__pycache__" in f])
     print(f"\n{sum(results)}/{len(results)} passed")
     return 0 if all(results) else 1
+
+
+def load_tests(loader, tests, pattern):  # python -m unittest: the whole script, in its own process (tests/as_unittest.py)
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from as_unittest import suite
+    return suite(__file__)
 
 
 if __name__ == "__main__":

@@ -1734,5 +1734,11 @@ def main():
     return 0 if all(results) else 1
 
 
+def load_tests(loader, tests, pattern):  # python -m unittest: the whole script, in its own process (tests/as_unittest.py)
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from as_unittest import suite
+    return suite(__file__)
+
+
 if __name__ == "__main__":
     sys.exit(main())
