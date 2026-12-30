@@ -282,9 +282,9 @@ def main():
     g16 = guide[guide.index("## Read the result"):guide.index("## Use your own file")]
     case("guide says: the UTF-16 text depends on the byte order mark, some columns not compared still end in exit 3, and what to do",
          all(s in g16 for s in ("cannot read ... as UTF-8 text", "is not a number", "save the file again as UTF-8", "ends with `CONSISTENT` and exit 3", "`PARTIAL_MATCH` and exit 3", "not checked (not in the CSV)", "are not passed")), None)
-    gate = ("Before the first read of the user's file, ask whether its data may leave this machine", "stop. Do not read, print or summarise the file", "fully local")
+    gate = ("Before the first read of the user's file, settle where what you read goes", "stop. Do not read, print or summarise the file", "fully local")
     sk = ("waveform-format-analysis", "waveform-reader-builder", "owv-native-reader")
-    case("each of the three SKILL.md has the numbered step 1 (Data gate) that stops before the first read (data may leave the machine? no or unknown: stop); safety.md says the same",
+    case("each of the three SKILL.md has the numbered step 1 (Data gate) that stops before the first read (an agent that sends: not allowed or unknown: stop); safety.md says the same",
          all(re.search(r"^1\. \*\*Data gate\.\*\* " + re.escape(gate[0]), read("skills/%s/SKILL.md" % s), re.M) and all(g in re.sub(r"\s+", " ", read("skills/%s/SKILL.md" % s)) for g in gate[1:]) for s in sk)
          and "may leave the machine" in read("docs/safety.md") and "may leave this machine" in guide, None)
 

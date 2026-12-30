@@ -67,7 +67,7 @@ Type this prompt in either one. It gives the agent the one fact about the time a
 > Write spec.md and give evidence for each claim. Then use waveform-reader-builder and owv-native-reader to build a reader from spec.md, dump its values to actual.jsonl and compare
 > them with basic.expected.jsonl, which a generator computed from formulas. I do not need the OpenWaveViewer plugin. Tell me the result and the evidence level.
 
-The skills tell the agent to do this, in order. First it asks whether the data of the file may leave this machine. The prompt already says yes for the sample. If it asks permission to run a command, read the command first. If it asks you a question, answer it.
+The skills tell the agent to do this, in order. First it settles the data gate: an agent that sends what it reads to a service asks whether the data of the file may leave this machine (the prompt already says yes for the sample); an agent that runs wholly on your computer needs no such permission. If it asks permission to run a command, read the command first. If it asks you a question, answer it.
 
 1. Look at `basic.owsy` with `probe.py`. It reads at most 1 MiB and writes nothing.
 2. Write `spec.md`: header fields, byte order, the time axis and how samples are stored, each with the check that supports it. It checks the time axis against the fact you gave.
@@ -222,7 +222,7 @@ Prepare three things.
 
 You run the original tool, the agent does not. It may ask you for a few small runs that change one thing at a time (for example one signal with 1, 2, 3 and 8 points, a long run, many signals, the output modes you care about), each with its result file and an export of the stored time points with 15 or more digits. It stops if it finds concrete evidence that the file is encrypted or access-controlled. See [safety.md](safety.md).
 
-If the data must stay on your machine, do not use an agent that sends what it reads to a hosted service. Use a fully local agent, or run the tools by hand as in the sample above and give no agent the file. [safety.md](safety.md) says more.
+If the data must stay on your machine, do not use an agent that sends what it reads to a hosted service. Use a fully local agent (with your permission to analyze the file it goes on), or run the tools by hand as in the sample above and give no agent the file. [safety.md](safety.md) says more.
 
 Start the agent in your project folder (skills installed as above) and type a prompt like this, with your own values in place of the angle brackets:
 

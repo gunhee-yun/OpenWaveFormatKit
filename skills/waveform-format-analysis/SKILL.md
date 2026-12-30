@@ -86,13 +86,16 @@ Use `python3` on Linux.
 
 ## Steps
 
-1. **Data gate.** Before the first read of the user's file, ask whether its data may leave this machine. It does if this agent runs on a hosted service.
-   Skip the question only if the user, or the task brief you were given, says in words that this agent may read the file. The sentence that says it:
-   "You may read <file or folder> with this agent; what it reads may be sent to its provider." "Analyze this file", "upload nothing" or the fact that
-   a hosted agent was given the task do not say it.
-   - If the user says it may, go on to step 2 (Identify).
-   - If the user says it must stay local, or does not know, stop. Do not read, print or summarise the file. Tell the user to use a fully local
-     agent, or to run the tools by hand, and say that nothing was read.
+1. **Data gate.** Before the first read of the user's file, settle where what you read goes and what the user has allowed. What the user has
+   already allowed is not asked again.
+   - An AI that runs wholly on the user's computer: the permission to analyze the file locally (the Boundaries above) is enough. Go on to step 2 (Identify).
+   - An AI that sends content to a service (any hosted agent): it needs the user's permission to send. The user, or the task brief you were given,
+     must say in words that this agent may read the file. The sentence that says it: "You may read <file or folder> with this agent; what it reads
+     may be sent to its provider." "Analyze this file", "upload nothing" or the fact that a hosted agent was given the task do not say it. If it was
+     not said, ask.
+   - If you cannot tell which of the two you are, ask once; while that is open, treat yourself as one that sends.
+   - For an AI that sends: if the user says the data must stay local, or does not know, stop. Do not read, print or summarise the file. Tell the
+     user to use a fully local agent, or to run the tools by hand, and say that nothing was read.
 2. **Identify.** Find out what the file is.
    - Run `probe.py FILE`.
    - Note the size, the magic bytes, text or binary, and strings that look like names or units.

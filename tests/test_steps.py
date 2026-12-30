@@ -90,6 +90,12 @@ def main():
         case(f"the check fails on {what}", wrong(text, own, table)[0], text)
     bounds = {s: read("skills/%s/SKILL.md" % s).split("\n## Boundaries")[1].split("\n## ")[0] for s in SKILLS}
     case("the Boundaries section is the same in the three SKILL.md", len(set(bounds.values())) == 1)
+    gates = {s: " ".join(re.sub(r"[Gg]o on to step \d+ \([^)]*\)", "go on", read("skills/%s/SKILL.md" % s).split("\n1. **Data gate.**")[1].split("\n2. **")[0]).split()) for s in SKILLS}
+    case("the data gate is the same in the three SKILL.md", len(set(gates.values())) == 1)
+    for skill, gate in gates.items():
+        low = gate.lower()
+        case(f"{skill}: a local AI goes on with the permission for local analysis, a service needs the permission to send, unknown is asked once",
+             all(w in low for w in ("wholly on the user's computer", "permission to analyze", "sends", "permission to send", "cannot tell", "ask once", "not asked again")), gate)
     print(f"\n{sum(results)}/{len(results)} passed")
     return 0 if all(results) else 1
 

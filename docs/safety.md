@@ -77,7 +77,7 @@ What the kit does, and what it cannot do:
 - To limit exposure, use your agent's own controls (permissions, sandbox, deny rules, an empty working folder that
   holds only the file you chose), and prefer a small or synthetic file.
 - To give an agent a task in writing and not be asked, write: "You may read <file or folder> with this agent; what it reads may be sent to its provider."
-- The skills ask, before the first read of your file, whether its data may leave the machine. If you say it must stay, or you do not know, they stop and do not read the file.
+- Before the first read of your file, an agent that sends what it reads to a service needs your permission to send: if you say it must stay, or you do not know whether it may leave the machine, it stops and does not read the file. An agent that runs wholly on your computer goes on with your permission to analyze the file. An agent that cannot tell which it is asks once.
 - Confidential or export-controlled data: do not use a cloud agent. Use a local model, or write the spec by hand and
   use only the comparison tools.
 
