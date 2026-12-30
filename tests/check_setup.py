@@ -168,7 +168,8 @@ def main():
                     ("test_install_isolated.py", "The install tool refuses bad names, unsafe folders and links to outside"),
                     ("test_protect.py", "A failed, refused or killed run of any tool leaves the user's files byte-identical; no Python 3.9+ feature is used"),
                     ("test_tools.py", "The tools work in folders with spaces, & and % in the name, with non-ASCII names, and in a new format name"),
-                    ("test_agent_tools.py", "Views, largest differences, damaged copies, the ASan harness, long names and the packed example work")):
+                    ("test_agent_tools.py", "Views, largest differences, damaged copies, the ASan harness, long names and the packed example work"),
+                    ("test_steps.py", "Every step number in the skills points at the step whose title stands beside it")):
         rc, o = run(os.path.join(TESTS, t), env=dict(os.environ, OWFK_KIT=KIT))
         check(what, rc == 0, "\n".join(ln for ln in o.splitlines() if ln.startswith("FAIL"))[-600:] or o)
 

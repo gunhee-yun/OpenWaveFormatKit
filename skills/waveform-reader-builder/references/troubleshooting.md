@@ -32,7 +32,7 @@ OWSY. Scripts: `scripts/compare.py` (here) and whatever dump command your reader
 
 | Symptom | Hypothesis | Local check | Fix / acceptance |
 |---|---|---|---|
-| Reader returns fewer samples without an error | Truncation not detected at open | Run the damaged copies of the file (step 8 of `SKILL.md`): each must give an error line | Check `size >= offset + count*size_of_type` with overflow-safe arithmetic at open. Never allocate from a count you have not checked against the file size. Acceptance: every cut or extended file refused (CORRUPT/UNSUPPORTED/NOT_OURS), none crashes |
+| Reader returns fewer samples without an error | Truncation not detected at open | Run the damaged copies of the file (`SKILL.md` step 9 (Damaged files)): each must give an error line | Check `size >= offset + count*size_of_type` with overflow-safe arithmetic at open. Never allocate from a count you have not checked against the file size. Acceptance: every cut or extended file refused (CORRUPT/UNSUPPORTED/NOT_OURS), none crashes |
 | File shrinks after open | The file was truncated or replaced while open | Not reproducible from the file alone | A read past the end must return an error, not stale or zero data |
 
 ## Lazy metadata vs sample data on demand

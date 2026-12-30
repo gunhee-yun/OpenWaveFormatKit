@@ -4,12 +4,18 @@ Format: **symptom -> hypothesis -> local check -> fix / acceptance.** Every exam
 format OWSY. Numbers below are
 real output for `basic.owsy` (7302 bytes). Commands are `python scripts/probe.py FILE ...`.
 
+## Stop: encryption or access control
+
+Stop the analysis of the file and report it on concrete evidence: an explicit flag in the file, a key, password or license check needed to open
+it, or the user says so. Do not try to get round it. High entropy, a high compression ratio, packed differences or floats, and a size formula
+that does not close are not such evidence: go on below.
+
 ## When the size formula does not close
 
 Signs of packed or compressed data: the file grows by a fraction of a byte, or by a changing amount, per added point; a value you wrote is nowhere in
 the file in any integer or float type; a constant signal makes the file much smaller; the bytes look random.
 
-Work from controlled runs where you can (step 2 of the skill), changing one known value or one count at a time.
+Work from controlled runs where the user can make them (`SKILL.md` step 3 (Experiments)), changing one known value or one count at a time.
 
 1. **Search at every bit offset.** Fields need not start on a byte. Try your value as it is, and as value/step for likely steps, at widths 8 to 64, in both
    bit orders. Hits that repeat at a fixed distance give the width.
@@ -43,8 +49,8 @@ def zlib_streams(data):
                 yield off, wbits, out
 ```
 
-4. Still nothing: values may be stored as differences from the previous one (look at a ramp: the same code again and again), or byte-shuffled. Write it as an
-   open question and ask for more runs. Do not guess.
+4. Still nothing: values may be stored as differences from the previous one (look at a ramp: the same code again and again), or byte-shuffled. Write it in
+   `spec.md` as an open question, with the evidence, and ask the user for more runs. Do not guess.
 
 | Symptom | Hypothesis | Local check | Fix / acceptance |
 |---|---|---|---|
@@ -88,5 +94,5 @@ def zlib_streams(data):
 |---|---|---|---|
 | Size formula predicts 7302 bytes, file has 7202 (`truncated_data.owsy`) | File cut off during copy or write | `probe` shows size; compare with the formula. The last signal's data ends early | A reader must refuse (CORRUPT) and never return partial data as if complete. Accept when every file in the damaged set is refused and none crashes |
 | File is 8 bytes longer than the formula (`trailing_bytes.owsy`) | Trailing data, or a wrong formula | `probe --offset 7302 --hex 16` | Decide: unknown trailing bytes are an error for a strict reader. Record the decision |
-| A count or end marker is zero or missing, or the last block is short, in a file copied during a run or from a stopped run | The file is still being written, or never was finished | Make one (copy during a run, or stop a run) and compare it with the finished file | Refuse it (CORRUPT) with a message that says unfinished; never return the written part as if it were all |
+| A count or end marker is zero or missing, or the last block is short, in a file copied during a run or from a stopped run | The file is still being written, or never was finished | Compare with a finished file of the same kind; use a real unfinished file if the user already has one (cut copies of `variants.py` show only damage by cutting) | Refuse it (CORRUPT) with a message that says unfinished; never return the written part as if it were all |
 | Header says 4 294 967 295 samples in a 102-byte file (`huge_sample_count.owsy`) | Damaged count | Size formula wildly exceeds the file size | Refuse **before** allocating anything from that count |
