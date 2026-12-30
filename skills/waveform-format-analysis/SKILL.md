@@ -26,6 +26,11 @@ You work out the layout of the user's file from the file and from facts the user
 - On concrete evidence of encryption or access control (an explicit flag in the file; a key, password or license check needed to open it; the
   user says so), stop the work on that file and report it. Never get round it. High entropy, a high compression ratio, packed differences or
   floats, or a size formula that does not close are not such evidence.
+- Three permissions are separate: reading and analyzing a file on this machine; sending what is read (names, paths, header text, values) to an
+  external AI or cloud service; and giving others a built DLL or SO, its source, or anything derived from the files. One does not give another.
+  A permission the user has given is not asked for again at each step.
+- Waveform files, reference CSV and JSONL, your spec and logs can hold absolute paths, signal names and header text. Say so before any of them
+  goes to a colleague or is published, and hand over only what the user chose.
 - Within these limits, go on without asking at each step: run the scripts and checkers of these skills, a local C compiler, read-only checks of
   hypotheses on the files, readers and test programs you wrote, `variants.py`, `asan_harness.c`, generators that compute synthetic files and
   expected values from formulas, and OWV's host for verification. The agent's permission settings still apply, and so does every rule below about

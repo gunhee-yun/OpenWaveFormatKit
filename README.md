@@ -117,6 +117,8 @@ The reader stays installed after a restart. Revoke approval in the Reader Manage
 - Limits: the kit was tested on its invented sample format only, on Windows 11 and Linux x86_64. A CSV check can find a contradiction but cannot
   prove a reader right.
 - The skills do not get round encryption or access control, and do not decompile programs.
+- Analyzing a file, sending its contents to a cloud service and giving a reader to others are three separate permissions: see
+  [docs/safety.md](docs/safety.md).
 
 What was tested and what was not: [docs/status.md](docs/status.md).
 

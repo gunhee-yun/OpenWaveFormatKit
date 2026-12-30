@@ -16,6 +16,17 @@ your tool before you write a reader for its files.
 - Inside these limits it runs the kit's scripts, a local compiler, its own readers and test programs, and synthetic generators without asking at
   each step. That is an instruction to the agent. Your agent's permission settings decide what it can really run.
 
+## Three separate permissions
+
+- **Read and analyze** a file on your machine.
+- **Send** what is read from it (names, paths, header text, values) to an external AI or cloud service.
+- **Give others** a built DLL or SO, its source, or anything derived from your files.
+
+One does not give another. Say which ones you give; the agent does not ask again for a given one at each step.
+
+Waveform files, reference CSV and JSONL, the spec and logs can hold absolute paths, signal names and header text. Look through them before you hand
+any of them to a colleague, and hand over only what that person needs.
+
 ## Encryption and access control
 
 On concrete evidence that a file is encrypted or access-controlled (an explicit flag, a key, password or license check needed to open it, or your
@@ -44,10 +55,10 @@ place only when the whole result exists, and replace an existing file only when 
 earlier (the file carries the tool's name and a SHA-256 of its whole content, and a dump also its own real path, so a copy of a dump in another place is a file of yours; a build manifest lists
 its libraries by SHA-256 and has no path in it, so a folder built on Windows and on Linux stays one folder; checked again under a lock
 right before the replace; a mark, a name, a checksum file made by `sha256sum` or a file another tool stamped is not a proof), or you pass
-`--overwrite`, which decides WHAT may be replaced, never WHETHER a failed run may replace it. A link, a read-only file and a file made by an older kit version are not replaced either. Inputs, the library and the source file are never replaced. A failed or interrupted run leaves your
+`--overwrite`, which decides WHAT may be replaced, never WHETHER a failed run may replace it. Without `--overwrite`, a link, a read-only file and a file made by an older kit version are not replaced either. With `--overwrite` they are: a link itself is replaced, not the file it points to, and a read-only file is replaced too. Inputs, the library and the source file are never replaced. A failed or interrupted run leaves your
 files as they were, and so does a run that ends with a non-zero exit: `dump.py` never replaces an existing `--out` file after
-a refusal or a read error (exit 4: nothing was written; exit 3: an error record was written to a new file), `build.py` moves the library and the manifest in together or not at all, `install_isolated.py` removes
-again what it installed when a step or the verification fails, `gen_synth.py --overwrite` replaces all files or none. `variants.py` writes only into a new or
+a refusal or a read error (exit 4: nothing was written; exit 3: an error record was written to a new file), `build.py` moves the library, the manifest and the zip in one after another and puts the old ones back if a step fails or you press Ctrl-C (a killed process or a power loss in between can leave a mix), `install_isolated.py` removes
+again what it installed when a step or the verification fails, `gen_synth.py --overwrite` restores the old files the same way. One file alone is replaced in a single step. `build.sh` reports success once the new library is in place, even if it then cannot remove its old mark file; a later run may then need `OWFK_OVERWRITE=1`. `variants.py` writes only into a new or
 empty folder. `dump.py` runs the reader in a child process, so a reader that crashes leaves no file behind.
 
 ## Cloud agents

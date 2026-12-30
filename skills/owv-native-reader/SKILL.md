@@ -29,6 +29,11 @@ This skill holds no direct information about any file format.
 - On concrete evidence of encryption or access control (an explicit flag in the file; a key, password or license check needed to open it; the
   user says so), stop the work on that file and report it. Never get round it. High entropy, a high compression ratio, packed differences or
   floats, or a size formula that does not close are not such evidence.
+- Three permissions are separate: reading and analyzing a file on this machine; sending what is read (names, paths, header text, values) to an
+  external AI or cloud service; and giving others a built DLL or SO, its source, or anything derived from the files. One does not give another.
+  A permission the user has given is not asked for again at each step.
+- Waveform files, reference CSV and JSONL, your spec and logs can hold absolute paths, signal names and header text. Say so before any of them
+  goes to a colleague or is published, and hand over only what the user chose.
 - Within these limits, go on without asking at each step: run the scripts and checkers of these skills, a local C compiler, read-only checks of
   hypotheses on the files, readers and test programs you wrote, `variants.py`, `asan_harness.c`, generators that compute synthetic files and
   expected values from formulas, and OWV's host for verification. The agent's permission settings still apply, and so does every rule below about
@@ -115,6 +120,12 @@ python <skills>/owv-native-reader/scripts/check_package.py build/ID.owvplugin.zi
 4. **Build.** Run `build.py <id>.c --id myfmt --ext .myf --name "My format" --version 0.1.0 --out build` (the id of `<id>.c` is the `--id`).
    - If it prints `no C compiler found`, tell the user to install one (Visual Studio Build Tools with the C++ workload, or gcc) and run it again.
    - If the compiler fails, fix the source; nothing in `build/` was changed.
+   - Before the user gives the library or the zip to others: list what is compiled in (this template and the OWV headers, both Apache-2.0, and each
+     library or piece of code), with its source, version and license. Put the license and notice texts that these ask for into the zip with
+     `--doc FILE` (the file name starts with `license`, `notice` or `readme`; for the template: the kit's `LICENSE` and `NOTICE`), and mark the files
+     you changed where the license asks for it. `--license` is only a label that OWV shows: set it to what fits this reader. Do not call every
+     reader Apache-2.0. If you cannot tell whether it may be given away, ask the user. A package that passes `check_package.py` has the right
+     structure only; that says nothing about the right to distribute it or about whether it is safe to run.
 5. **Dump.** Run `dump.py build/myfmt.dll file.myf --out actual.jsonl` (Linux: `build/libmyfmt.so`). Use `--out`, not a shell redirect: PowerShell 5.1 would write UTF-16.
    - If exit 0: give `actual.jsonl` back to the caller, which compares it with the expected values (`waveform-reader-builder` step 7 (Compare)).
    - If exit 3: the reader refused the file. Read the error record. If the file is valid, fix the reader. If the file is damaged on purpose, see step 8 (Damaged files).

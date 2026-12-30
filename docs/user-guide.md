@@ -302,6 +302,20 @@ python .claude/skills/owv-native-reader/scripts/install_isolated.py build --id o
 
 Tested only with OWV and the sample format. Later plugin interface versions may differ. If you have the OWV source folder, `check.py` runs OWV's conformance checker on the plugin (see the owv-native-reader skill).
 
+### Give a reader to others
+
+This is a separate permission from analyzing the file (see [safety.md](safety.md)). Check that you may give away the reader and what it was derived
+from. List the code compiled into it, with source, version and license; a library or manifest made from the template includes Apache-2.0 code from
+this kit and OWV's headers. Put the license and notice texts into the zip:
+
+```bash
+python ../owfk/skills/owv-native-reader/scripts/build.py myfmt.c --id myfmt --ext .myf --out build --doc ../owfk/LICENSE --doc ../owfk/NOTICE
+```
+
+Add the texts of other libraries the same way, under their own names (`LICENSE-name.txt`), and say which files you changed. `--license` sets the
+label OWV shows (default: `not stated`). The zip is optional. `check_package.py` checks its structure only: it gives no right to distribute and no
+guarantee that the reader is safe to run. OWV installs the library and the manifest; keep the license texts with the zip you pass on.
+
 ## Limits
 
 Tested on Windows 11 (Python 3.12, Visual Studio Build Tools 2022) and Linux x86_64 (Python 3.9 and 3.12, gcc 11). Not run: Python 3.8, macOS, ARM, an agent session that does the whole worked example, real EDA files, complex (AC) data, several datasets in one file, CSV files over 100,000 rows. The kit holds only synthetic samples and no direct information about any file format. [status.md](status.md) lists what is supported.
