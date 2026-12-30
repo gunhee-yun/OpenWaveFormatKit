@@ -304,7 +304,7 @@ OWV_API int owv_get_info(owv_info *out) {
     snprintf(out->id, sizeof out->id, "%s", FORMAT_ID);
     snprintf(out->name, sizeof out->name, "OWSY example reader"); /* [FORMAT] display name */
     snprintf(out->version, sizeof out->version, "%s", FORMAT_VERSION);
-    snprintf(out->license, sizeof out->license, "Apache-2.0");
+    snprintf(out->license, sizeof out->license, "not stated"); /* [FORMAT] the license of YOUR reader */
     snprintf(out->extensions, sizeof out->extensions, "%s", FORMAT_EXT);
     return OWV_OK;
 }

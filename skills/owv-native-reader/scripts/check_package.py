@@ -7,7 +7,8 @@
 The rules are the ones OWV applies on import: every file at the top of the zip; one <id>.owvplugin.json; only the libraries it
 names and license/notice/readme text; manifest version 1, ABI 1, id, extensions, capabilities; a matching SHA-256 for every
 library (OWV accepts a manifest without hashes, this kit's packages always carry them). Exit 0: passed. Exit 1: refused, with
-the reason. A pass says the package is well formed, not that the reader is safe or its values are right.
+the reason. A pass is a check of the package's structure only: not that the reader is safe to run or its values right, not that
+the license texts it needs are in it, and not that you have the right to give it to anyone.
 Python standard library only.
 """
 import hashlib

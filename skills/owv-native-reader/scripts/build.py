@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Build one single-file OWV native reader and write its manifest. Python standard library only.
 
-    python build.py reader.c --id owsy --ext .owsy --out build/ [--name "My format"] [--cc cl|gcc|cc|clang]
+    python build.py reader.c --id owsy --ext .owsy --out build/ [--name "My format"] [--cc cl|gcc|cc|clang] [--doc LICENSE --doc NOTICE]
 
 Output in --out: <id>.dll (Windows) or lib<id>.so (Linux) and <id>.owvplugin.json. The manifest names the
 libraries present in --out (build on both systems into one folder to get both: copy the folder to the other system, build there, copy it
@@ -21,7 +21,9 @@ another place is still ours) and the sha256 of every library it lists (a library
 project, an edited or rebuilt one, or a library with no manifest is refused, whatever it exports). Anything else stops the build
 before the compiler runs, unless you pass --overwrite. With --overwrite the manifest is written new: it lists the library built
 now and only those other libraries that an intact manifest of this tool listed with their sha256; the message names what was dropped.
-The source file is never replaced. A read-only file is not replaced.
+The source file is never replaced. Without --overwrite a read-only file or a link is not replaced.
+--doc adds a license, notice or readme text file of yours to the package (only to the zip, under its own file name, which must start with
+license, notice or readme and end in .txt, .md or nothing). The script does not know which texts your reader needs: that depends on the code in it.
 Two builds into one folder at the same time take turns (a lock file .owfk-build.lock while the files are moved), so the library and the
 manifest always come from one build. The manifest lists the library of the other system only when an intact manifest of this tool listed it
 at the same version and its sha256 is still the file's (so it was built by this tool, on its system, into this folder); otherwise it
@@ -137,7 +139,9 @@ def my_package(path):
             with open(copy, "wb") as f:
                 f.write(z.read(names[0]))
             m = good_manifest(copy)
-            return bool(m) and set(z.namelist()) == {names[0], *m["library"].values()}
+            docs = m.get("package_docs_sha256", {}) if m else {}
+            return (bool(m) and isinstance(docs, dict) and set(z.namelist()) == {names[0], *m["library"].values(), *docs}
+                    and all(hashlib.sha256(z.read(name)).hexdigest() == sha for name, sha in docs.items()))
     except (OSError, ValueError, zipfile.BadZipFile):
         return False
 
@@ -151,7 +155,8 @@ def main(argv=None):
     ap.add_argument("--out", required=True)
     ap.add_argument("--name", default=None)
     ap.add_argument("--version", default="0.1.0", help="plugin version, reported by the library and written to the manifest: raise it with every fix")
-    ap.add_argument("--license", default="Apache-2.0")
+    ap.add_argument("--license", default="not stated", help="shown by OWV; it is a label only and grants or checks nothing")
+    ap.add_argument("--doc", action="append", default=[], help="a license, notice or readme file to put into the package (may be given again)")
     ap.add_argument("--include", default=DEFAULT_INCLUDE, help="folder holding owv_plugin.h")
     ap.add_argument("--cc", default=None)
     ap.add_argument("--overwrite", action="store_true", help="replace a library or manifest of the same name in --out even when this tool did not make it (never the source file)")
@@ -175,6 +180,17 @@ def main(argv=None):
     src, inc = os.path.abspath(a.source), os.path.abspath(a.include)
     if not os.path.isfile(src):
         sys.exit(f"build: source file {src} not found")
+    docs = {}
+    for path in a.doc:
+        name = os.path.basename(path)
+        stem, dot, ending = name.lower().rpartition(".")
+        if not name.lower().startswith(("license", "notice", "readme")) or (dot and ending not in ("txt", "md")):
+            sys.exit(f"build: --doc {name}: the name must start with license, notice or readme and end in .txt, .md or nothing")
+        if not os.path.isfile(path):
+            sys.exit(f"build: --doc {path} is not a file")
+        if name.lower() in (other.lower() for other in docs):
+            sys.exit(f"build: two --doc files are named {name}")
+        docs[name] = os.path.abspath(path)
     try:
         os.makedirs(a.out, exist_ok=True)  # --out itself is what you asked for
     except OSError as e:
@@ -245,6 +261,12 @@ def main(argv=None):
                     "platforms": [{"windows": "win32", "linux": "linux"}[k] for k in libs], "license": a.license, "capabilities": ["reader"],
                     "extensions": [a.ext], "format_label": f"{a.name or a.id} (*{a.ext})",
                 }
+                texts = {}
+                for name, path in docs.items():
+                    with open(path, "rb") as f:
+                        texts[name] = f.read()
+                if texts:  # so that a later build can prove this package is its own
+                    manifest["package_docs_sha256"] = {name: hashlib.sha256(data).hexdigest() for name, data in texts.items()}
                 with open(work_manifest, "w", encoding="utf-8", newline="\n") as f:
                     f.write(manifest_text(manifest))
                 safeio.stamp(work_manifest)
@@ -253,6 +275,8 @@ def main(argv=None):
                     z.write(work_manifest, os.path.basename(mpath))
                     for name in libs.values():
                         z.write(work_lib if name == lib else os.path.join(a.out, name), name)
+                    for name, data in texts.items():
+                        z.writestr(name, data)
                 check_package.check(work_zip)
                 # all or none: a failure puts the earlier library and manifest back, so they still match each other
                 safeio.publish_all([(work_lib, out_lib, dict(protect=[src], ours=library_checker(mpath), overwrite=a.overwrite)),

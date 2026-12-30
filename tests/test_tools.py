@@ -150,6 +150,31 @@ def main():
             return bool(ok), (rc, c, rc2, c2, refused, rc3, o3[-200:])
         case("one build writes a package that passes check_package.py; damaged ones fail; a foreign file is not replaced", package)
 
+        def package_texts():
+            out = os.path.join(tmp, "pkgdoc")
+            os.makedirs(os.path.join(tmp, "texts"))
+            paths = []
+            for name in ("LICENSE", "NOTICE", "tool.py"):
+                paths.append(os.path.join(tmp, "texts", name))
+                with open(paths[-1], "w") as f:
+                    f.write("text of " + name)
+            docs = ["--doc", paths[0], "--doc", paths[1]]
+            lb, o = build(TEMPLATE, out, "myfmt", ".myf", True, *docs)
+            z, checker = os.path.join(out, "myfmt.owvplugin.zip"), os.path.join(os.path.dirname(BUILD), "check_package.py")
+            rc, c = run(checker, z)
+            with zipfile.ZipFile(z) as got:
+                texts = [got.read(n).decode() for n in ("LICENSE", "NOTICE")]
+            lb2, o2 = build(TEMPLATE, out, "myfmt", ".myf", True, *docs)  # its own package with texts is replaced
+            with zipfile.ZipFile(z, "a") as w:
+                w.writestr("readme", "added by hand")
+            edited = open(z, "rb").read()
+            rc3, o3 = run(BUILD, TEMPLATE, "--id", "myfmt", "--ext", ".myf", "--out", out)  # an edited package is not
+            rc4, o4 = run(BUILD, TEMPLATE, "--id", "myfmt", "--ext", ".myf", "--out", os.path.join(tmp, "nodoc"), "--doc", paths[2])
+            ok = (lb and lb2 and rc == 0 and texts == ["text of LICENSE", "text of NOTICE"] and rc3 != 0 and open(z, "rb").read() == edited
+                  and rc4 != 0 and not os.path.exists(os.path.join(tmp, "nodoc")))
+            return bool(ok), (rc, c, o2[-200:], rc3, o3[-200:], rc4, o4[-200:])
+        case("--doc puts license and notice texts into the package; the next build still knows its own package; another file is refused", package_texts)
+
         def bad_version():
             rc, o = run(BUILD, TEMPLATE, "--id", "myfmt", "--ext", ".myf", "--out", os.path.join(tmp, "badver"), "--version", 'x"y')
             return rc != 0 and "--version" in o and "Traceback" not in o, o
@@ -670,6 +695,12 @@ def main():
 
     print(f"\n{sum(results)}/{len(results)} passed")
     return 0 if all(results) else 1
+
+
+def load_tests(loader, tests, pattern):  # python -m unittest: the whole script, in its own process (tests/as_unittest.py)
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from as_unittest import suite
+    return suite(__file__)
 
 
 if __name__ == "__main__":
