@@ -32,7 +32,7 @@ atexit.register(shutil.rmtree, TMP, True)
 GUIDE = os.path.join("docs", "user-guide.md")
 REFERENCE = os.path.join("docs", "reference.md")
 DOCS = ["README.md", GUIDE, REFERENCE]
-SECTIONS = ["What is OWFK?", "Why OWFK?", "How It Works", "What You Need", "Quick Start", "Using Your Own Waveform Files",
+SECTIONS = ["Overview", "Purpose", "How It Works", "What You Need", "Quick Start", "Using Your Own Waveform Files",
             "OpenWaveViewer Integration (Optional)", "Supported Scope and Limitations", "Documentation", "License"]
 results = []
 

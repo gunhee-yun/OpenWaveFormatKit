@@ -8,13 +8,13 @@ A collection of tools and AI agent skills for studying waveform file formats, bu
 
 OWFK contains no direct information about any file format. Its only reader is for an invented sample format.
 
-## What is OWFK?
+## Overview
 
 Three agent skills (instruction files that Claude Code and Codex read) and a few Python scripts that use only the standard library. The skills
 tell the agent how to analyze a file, how to write a reader and how to check it. The scripts probe a file, build a reader, dump its values and
 compare them with your numbers.
 
-## Why OWFK?
+## Purpose
 
 A reader can run and still be wrong, for example by a small error in the time scale. The skills make the agent write down the evidence for each
 claim about the file, and compare the reader's values with numbers that did not come from the reader.
