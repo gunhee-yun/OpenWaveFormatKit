@@ -112,9 +112,13 @@ def main(argv=None):
         return 2
     off = max(0, min(a.offset, st.st_size))
     cap = max(0, min(a.max_bytes, HARD_READ_CAP))
-    with open(a.file, "rb") as f:
-        f.seek(off)
-        buf = f.read(cap)
+    try:
+        with open(a.file, "rb") as f:
+            f.seek(off)
+            buf = f.read(cap)
+    except OSError as e:
+        print(f"probe: cannot read {a.file}: {e.strerror or e}", file=sys.stderr)
+        return 2
     hex_n = max(0, min(a.hex, HARD_HEX_CAP, len(buf)))
     nul = buf.count(0)
     printable = sum(1 for b in buf if 32 <= b < 127 or b in (9, 10, 13))

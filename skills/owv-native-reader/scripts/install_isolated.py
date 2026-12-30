@@ -203,7 +203,11 @@ def main(argv=None):
         sys.exit(f"install_isolated: {lib_src} not found (build first)")
     recorded = manifest.get("library_sha256")
     recorded = recorded.get(lib_name) if isinstance(recorded, dict) else None
-    if recorded is not None and recorded != sha256(lib_src):
+    try:
+        built = sha256(lib_src)
+    except OSError as e:
+        sys.exit(f"install_isolated: cannot read {lib_src}: {e.strerror or e}; nothing was installed or changed")
+    if recorded is not None and recorded != built:
         sys.exit(f"NOT VERIFIED: install_isolated: {lib_src} is not the library its manifest records (manifest SHA-256 {recorded}, file SHA-256 {sha256(lib_src)}); "
                  "it was changed or replaced after the build, or it is another program's file. Nothing was installed or changed; build again into a new folder.")
 

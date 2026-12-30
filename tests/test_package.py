@@ -176,6 +176,24 @@ def main():
     else:
         case("a license file that cannot be read: one sentence, non-zero exit, nothing changed", unreadable(lambda p: ("--doc", p), "doc"))
 
+        def one_sentence(script, arguments, locked):
+            def fn():
+                os.chmod(locked, 0)
+                rc, o = run(script, *arguments)
+                os.chmod(locked, 0o600)
+                return rc != 0 and "Traceback" not in o and "cannot read" in o, (rc, o)
+            return fn
+
+        data = os.path.join(tmp, "data.bin")
+        with open(data, "wb") as f:
+            f.write(b"x")
+        probe = os.path.join(KIT, "skills", "waveform-format-analysis", "scripts", "probe.py")
+        case("probe.py says in one sentence that it cannot read a file", one_sentence(probe, (data,), data))
+        locked = copy("locked-lib")
+        lib = glob.glob(os.path.join(locked, "libowsy.so"))[0]
+        case("install_isolated.py says in one sentence that it cannot read the built library",
+             one_sentence(os.path.join(SCRIPTS, "install_isolated.py"), (locked, "--id", "owsy", "--target", os.path.join(tmp, "never")), lib))
+
     safeio = load("owfk_safeio_pkg", os.path.join(SCRIPTS, "owfk_safeio.py"))
 
     def failing_replace(fail):
