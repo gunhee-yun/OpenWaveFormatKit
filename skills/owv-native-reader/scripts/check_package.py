@@ -6,7 +6,8 @@
 
 The rules are the ones OWV applies on import: every file at the top of the zip; one <id>.owvplugin.json; only the libraries it
 names and license/notice/readme text; manifest version 1, ABI 1, id, extensions, capabilities; a matching SHA-256 for every
-library (OWV accepts a manifest without hashes, this kit's packages always carry them). Exit 0: passed. Exit 1: refused, with
+library (OWV accepts a manifest without hashes, this kit's packages always carry them). When the manifest records its documents
+(package_docs_sha256), they must be exactly those, unchanged. Exit 0: passed. Exit 1: refused, with
 the reason. A pass is a check of the package's structure only: not that the reader is safe to run or its values right, not that
 the license texts it needs are in it, and not that you have the right to give it to anyone.
 Python standard library only.
@@ -72,6 +73,18 @@ def check(path):
         for name in names:
             if name != manifests[0] and name not in libs.values() and not is_doc(name):
                 raise ValueError(f"unexpected file {name}")
+        recorded = m.get("package_docs_sha256")  # this kit's packages with documents record them; one made by hand need not
+        if "package_docs_sha256" in m:
+            if not isinstance(recorded, dict):
+                raise ValueError("package_docs_sha256 must list file names and their SHA-256")
+            for name, sha in recorded.items():
+                if name not in names:
+                    raise ValueError(f"the document {name} is recorded in the manifest and is not in the package")
+                if sha != hashlib.sha256(z.read(name)).hexdigest():
+                    raise ValueError(f"the document {name} is not the one the manifest records (SHA-256 differs)")
+            for name in names:
+                if name != manifests[0] and name not in libs.values() and name not in recorded:
+                    raise ValueError(f"the document {name} is not recorded in the manifest")
     return m
 
 

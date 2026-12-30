@@ -316,7 +316,7 @@ Add the texts of other libraries the same way, under their own names (`LICENSE-n
 the package when you build again into the same folder: `--doc` replaces the one of the same name, `--drop-docs` leaves the earlier ones out. When
 they cannot be kept (the package was changed, cannot be read, or is gone although the manifest records them), the build stops before replacing
 anything and names them. `--license` sets the
-label OWV shows (default: `not stated`). The zip is optional. `check_package.py` checks its structure only: it gives no right to distribute and no
+label OWV shows (default: `not stated`). The zip is optional. `check_package.py` checks its structure, the hashes of the libraries and of the recorded documents, and nothing else: it gives no right to distribute and no
 guarantee that the reader is safe to run. OWV installs the library and the manifest; keep the license texts with the zip you pass on.
 
 ## Limits
