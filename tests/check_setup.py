@@ -5,8 +5,8 @@
     python tests/check_setup.py [--owv OWV_FOLDER [--python PYTHON_WITH_NUMPY]] [--keep]
 
 It builds a reader for the small sample format in examples/synth, reads the sample waveforms and compares every
-value, feeds it damaged files, and runs the self-tests of the tools. Every line says PASS or FAIL; the last line says
-whether you are ready. Exit code 0 = ready.
+value, feeds it damaged files, and runs the self-tests of the tools. Every line says PASS, FAIL or SKIP; the last line says
+whether you are ready and names what was not run. Exit code 0 = ready (no check failed).
 
 --owv   optional: a folder that contains the `openwaveviewer` package (an OpenWaveViewer checkout or unpacked release).
         Adds the OWV plugin checker and a real open of the sample files by OWV.
@@ -52,8 +52,17 @@ def check(name, ok, detail=""):
 
 
 def skip(name, why):
-    skipped.append(name)
+    skipped.append(f"{name} ({why})")
     print(f"SKIP  {name} ({why})", flush=True)
+
+
+def script_check(name, rc, output):
+    """The result line of one test script: a script that passed but left a part out is not called passed."""
+    left = [ln[4:].strip() for ln in output.splitlines() if ln.startswith("SKIP")]
+    if rc == 0 and left:
+        skip(name, "the rest of this check passed; not run: " + "; ".join(left))
+    else:
+        check(name, rc == 0, "\n".join(ln for ln in output.splitlines() if ln.startswith("FAIL"))[-600:] or output)
 
 
 def run(*cmd, env=None):
@@ -169,9 +178,10 @@ def main():
                     ("test_protect.py", "A failed, refused or killed run of any tool leaves the user's files byte-identical; no Python 3.9+ feature is used"),
                     ("test_tools.py", "The tools work in folders with spaces, & and % in the name, with non-ASCII names, and in a new format name"),
                     ("test_agent_tools.py", "Views, largest differences, damaged copies, the ASan harness, long names and the packed example work"),
-                    ("test_steps.py", "Every step number in the skills points at the step whose title stands beside it")):
+                    ("test_steps.py", "Every step number in the skills points at the step whose title stands beside it"),
+                    ("test_package.py", "A package keeps its license documents, and a replace that cannot be undone says so")):
         rc, o = run(os.path.join(TESTS, t), env=dict(os.environ, OWFK_KIT=KIT))
-        check(what, rc == 0, "\n".join(ln for ln in o.splitlines() if ln.startswith("FAIL"))[-600:] or o)
+        script_check(what, rc, o)
 
     if os.name == "nt" and shutil.which("powershell"):
         pact = os.path.join(tmp, "ps.actual.jsonl")
@@ -259,8 +269,10 @@ def finish(owv=False):
         print(f"NOT READY: {bad} of {n} checks failed (marked FAIL above). docs/install.md and the skills' "
               "references/troubleshooting.md list the usual causes.")
         return 1
-    extra = "" if owv else " The optional OWV checks were skipped (add --owv <OWV folder> to include them)."
-    print(f"READY: all {n} checks passed.{extra}")
+    if skipped:
+        print(f"READY: {n} checks passed. NOT run, so not passed: {'; '.join(skipped)}.")
+    else:
+        print(f"READY: all {n} checks passed.")
     return 0
 
 

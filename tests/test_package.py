@@ -274,6 +274,29 @@ def main():
         return rc != 0 and "FAILED" in o and "owsy.owvplugin.json" in o and "as it was" not in o and "was removed" not in o, (rc, o)
     case("install_isolated does not say it removed what it could not remove", install_cannot_remove)
 
+    setup = load("owfk_check_setup", os.path.join(TESTS, "check_setup.py"))
+
+    def said(fn):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            rc = fn()
+        return rc, out.getvalue()
+
+    def names_skipped():
+        setup.results[:], setup.skipped[:] = [True, True], []
+        setup.skip("The window check", "Windows only")
+        rc, o = said(setup.finish)
+        last = o.strip().splitlines()[-1]
+        return rc == 0 and last.startswith("READY") and "all" not in last and "The window check" in last, (rc, o)
+    case("check_setup names what was skipped and does not say that all passed", names_skipped)
+
+    def skip_inside():
+        setup.results[:], setup.skipped[:] = [], []
+        _, o = said(lambda: setup.script_check("The tool tests", 0, "PASS a\nSKIP the harness (no gcc)\n1/1 passed\n"))
+        rc, last = said(setup.finish)
+        return ("PASS  The tool tests" not in o and "the harness (no gcc)" in o and "the harness (no gcc)" in last and "all" not in last), (o, last)
+    case("a test script that skipped a part is not reported as passed", skip_inside)
+
     shutil.rmtree(tmp, ignore_errors=True)
     print(f"\n{sum(results)}/{len(results)} passed")
     return 0 if all(results) else 1
