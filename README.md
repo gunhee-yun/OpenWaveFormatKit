@@ -47,6 +47,11 @@ trusted numbers and prints the result.
 
 ## Quick Start
 
+A reader (`.dll` or `.so`) is native code. It runs with your user rights and can read, change or delete your files and send data out.
+`dump.py --out`, `check.py` and `install_isolated.py` start it in a separate process, so that a crash does no harm; `dump.py` without `--out`
+does not. That is not a sandbox. Run only a reader you built from source you have read, or one from a source you trust that has been checked.
+A matching SHA-256 shows that the file is the same, not that it is safe.
+
 You need no agent for this. It runs the bundled sample from install to the first check result. Open a terminal in the kit folder, the one that holds `tests/`.
 It writes a folder `try` with the built reader, and may leave Python cache folders, in the kit, so use a copy of the kit if the kit is read-only or shared.
 
@@ -57,7 +62,7 @@ python tests/check_setup.py
 ```
 
 2. Read the sample waveform with a reader built from the template. This creates the folder `try` inside the kit folder. The build prints `built ...`, `manifest ...` and `package ...`
-   (the compiler may print lines before them). The dump prints nothing.
+   (the compiler may print lines before them). The dump prints nothing but a warning about running readers (on stderr).
 
 ```sh
 python skills/owv-native-reader/scripts/build.py skills/owv-native-reader/assets/reader_template.c --id owsy --ext .owsy --out try
@@ -101,7 +106,7 @@ You run the original tool: the agent asks you for small experiments and exports.
 ## OpenWaveViewer Integration (Optional)
 
 The reader you build is a library that OpenWaveViewer (OWV) can load as a plugin. You can skip this: the library and the JSONL output work without OWV.
-If you use OWV, read the source of the reader first: it is native code that runs with your permissions. Then install it:
+If you use OWV, remember that a reader is a program with your rights (see [Quick Start](#quick-start)). Then install it:
 
 1. In OWV choose Settings > Reader Manager > Import package and pick `<id>.owvplugin.zip`, which `build.py` writes next to the library (the Quick Start
    made `try/owsy.owvplugin.zip`). The manifest `<id>.owvplugin.json` next to the library also works.

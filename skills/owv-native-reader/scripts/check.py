@@ -32,6 +32,10 @@ def seconds(text):
     return v
 
 
+READER_WARNING = ("warning: a reader is native code with your user rights: it can read, change or delete your files and send data out.\n"
+                  "No sandbox. Run only one built from source you read, or checked and from a source you trust; a SHA-256 match is not safety.")
+
+
 def main(argv=None):
     for st in (sys.stdout, sys.stderr):  # a name the console code page cannot show must not stop the run
         if hasattr(st, "reconfigure"):
@@ -52,6 +56,7 @@ def main(argv=None):
     env = dict(os.environ, PYTHONPATH=a.owv, PYTHONDONTWRITEBYTECODE="1")  # nothing is written into the OWV folder, no __pycache__
     cmd = [a.python, "-m", "openwaveviewer.native.check", os.path.abspath(a.manifest),
            *[os.path.abspath(s) for s in a.samples], "--timeout", str(a.timeout)]
+    print(READER_WARNING, file=sys.stderr, flush=True)
     try:
         r = subprocess.run(cmd, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace",
                            timeout=a.timeout + 60)

@@ -224,6 +224,10 @@ def int_in(lo, hi):
     return conv
 
 
+READER_WARNING = ("warning: a reader is native code with your user rights: it can read, change or delete your files and send data out.\n"
+                  "No sandbox. Run only one built from source you read, or checked and from a source you trust; a SHA-256 match is not safety.")
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("library")
@@ -257,6 +261,7 @@ def main(argv=None):
         sys.stdout.reconfigure(encoding="utf-8", newline="\n")
         rc = run_checked(a)
         return EXIT_NOTHING if rc == EXIT_RECORD and MIDWAY else rc
+    print(READER_WARNING, file=sys.stderr, flush=True)  # once, by the process the user started
     if a.out:
         return to_file(a)
     sys.stdout.reconfigure(encoding="utf-8", newline="\n")

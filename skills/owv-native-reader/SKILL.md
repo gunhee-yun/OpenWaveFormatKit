@@ -85,7 +85,7 @@ python <skills>/owv-native-reader/scripts/check_package.py build/ID.owvplugin.zi
 - `build.py`: `SOURCE.c` is read, never written. `--id` is 1 to 48 characters of `a-z 0-9 _ -`. `--ext` has a dot and is lower case. `--out`
   is a folder (created). `--cc` names a compiler (default: cl, gcc, cc, clang in that order). `--version`: raise it with every fix.
   Exit 0 and the lines `built ...`, `manifest ...` and `package ...` mean success. Exit 2 with a message means the compiler named by `--cc` cannot run.
-- `dump.py`: reads the library and one input file, writes `--out` (a new file, never the input or the library). Exit 0 and no output means success. Exit 3: the reader
+- `dump.py`: reads the library and one input file, writes `--out` (a new file, never the input or the library). Exit 0 and no output but the warning on stderr means success. Exit 3: the reader
   refused the file, the error record is in `--out`. Exit 4: nothing was written. Exit 2: bad usage or missing input.
   `--signal`, `--x-from` and `--x-to` print only that part, with the time for open, signal list and reads and the peak memory (with `--out`, of each of the two processes): use it while debugging and
   on large files. `compare.py` refuses such a view; compare a full dump.
@@ -131,6 +131,7 @@ python <skills>/owv-native-reader/scripts/check_package.py build/ID.owvplugin.zi
      reader Apache-2.0. If you cannot tell whether it may be given away, ask the user. A package that passes `check_package.py` has the right
      structure only; that says nothing about the right to distribute it or about whether it is safe to run.
 5. **Dump.** Run `dump.py build/myfmt.dll file.myf --out actual.jsonl` (Linux: `build/libmyfmt.so`). Use `--out`, not a shell redirect: PowerShell 5.1 would write UTF-16.
+   - Do not start a library that you did not build in this work (with `dump.py`, `check.py`, `install_isolated.py` or anything else) until the user says that they trust its source.
    - If exit 0: give `actual.jsonl` back to the caller, which compares it with the expected values (`waveform-reader-builder` step 7 (Compare)).
    - If exit 3: the reader refused the file. Read the error record. If the file is valid, fix the reader. If the file is damaged on purpose, see step 8 (Damaged files).
      (Windows PowerShell 5.1 shows the message in red as `NativeCommandError`. That is only its display. Read the message and the exit code.)

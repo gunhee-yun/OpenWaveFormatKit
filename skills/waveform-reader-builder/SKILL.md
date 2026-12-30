@@ -127,7 +127,8 @@ Exit codes: 0 the complete check passed; 1 a difference; 2 invalid input or usag
      calling the reader. That is L2. Keep the formulas and tell the user the generator shares the misreadings of `spec.md`.
    - If neither is possible, tell the user the result can only be L0 or L1.
    - Write the source of the expected values into your report.
-4. **Write the reader.** Write the reader. For a C reader, do `owv-native-reader` steps 3 (Template) to 5 (Dump) here, then come back for step 7 (Compare). For another language:
+4. **Write the reader.** Write the reader. For a C reader, do `owv-native-reader` steps 3 (Template) to 5 (Dump) here, then come back for step 7 (Compare). Do not start a library
+   that you did not build in this work until the user says that they trust its source. For another language:
    - Open reads only metadata. Samples are read on demand in bounded chunks. Memory is proportional to the chunk, not the file. A stored time
      that goes backwards is therefore refused when it is read (`owv-native-reader` step 3 (Template)).
    - Handle these cases: zero samples, one signal, names with separators, NaN gaps, float32 widening, blocks that a read range crosses.

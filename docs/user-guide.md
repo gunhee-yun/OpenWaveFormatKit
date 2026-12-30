@@ -113,7 +113,7 @@ manifest ...\build\owsy.owvplugin.json
 package ...\build\owsy.owvplugin.zip
 ```
 
-Dump. Run in `owsy-demo`. It reads `basic.owsy` and the library, and writes `actual.jsonl`. It prints nothing and exits 0. On Linux the library is `build/libowsy.so`.
+Dump. Run in `owsy-demo`. It reads `basic.owsy` and the library, and writes `actual.jsonl`. It exits 0 and prints nothing but a warning about running readers (on stderr). On Linux the library is `build/libowsy.so`.
 
 ```sh
 python .claude/skills/owv-native-reader/scripts/dump.py build/owsy.dll basic.owsy --out actual.jsonl
@@ -265,7 +265,12 @@ Raise the plugin version (`--version`) with every fix of the reader, so that an 
 
 ## OpenWaveViewer plugin (optional)
 
-Skip this section if you do not use OWV, a separate program that the kit does not contain. The library from the sample is already an OWV plugin. A plugin is native code that runs with your permissions, so installing it is your decision, after you have read its source. The kit's tools never install into your real profile.
+Skip this section if you do not use OWV, a separate program that the kit does not contain. The library from the sample is already an OWV plugin. Installing it is your decision. The kit's tools never install into your real profile.
+
+A reader (`.dll` or `.so`) is native code. It runs with your user rights and can read, change or delete your files and send data out.
+`dump.py --out`, `check.py` and `install_isolated.py` start it in a separate process, so that a crash does no harm; `dump.py` without `--out`
+does not. That is not a sandbox. Run only a reader you built from source you have read, or one from a source you trust that has been checked.
+A matching SHA-256 shows that the file is the same, not that it is safe.
 
 ### Install the reader into OWV
 

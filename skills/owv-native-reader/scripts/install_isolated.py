@@ -160,6 +160,10 @@ def ps_word(path):
     return parts[0] if len(parts) == 1 else "(" + " + ".join(parts) + ")"
 
 
+READER_WARNING = ("warning: a reader is native code with your user rights: it can read, change or delete your files and send data out.\n"
+                  "No sandbox. Run only one built from source you read, or checked and from a source you trust; a SHA-256 match is not safety.")
+
+
 def main(argv=None):
     safeio.console()
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -261,6 +265,7 @@ def main(argv=None):
                 sys.exit(f"install_isolated: cannot install {dst.name}: {e}; {undo()}")
             made_files.append(dst)
         print(f"installed into {dest}\n")
+        print(READER_WARNING, file=sys.stderr, flush=True)
         loaded = loaded_library(dest / lib_name)
         want = sha256(lib_src)
         if loaded is None or not os.path.samefile(loaded[0], dest / lib_name) or loaded[1] != want:
