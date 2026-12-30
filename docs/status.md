@@ -11,12 +11,9 @@
 | Linux x86_64, Python 3.9 | `python3 tests/check_setup.py`: all checks pass (without OWV) |
 | Claude Code 2.1.358, Codex 0.172.0 | all three skills are found when copied into the project |
 
-The last changes to `build.py`, `check_package.py`, `owfk_safeio.py`, `install_isolated.py`, `probe.py` and `check_setup.py` were run again on
-Windows 11 (Python 3.12, MSVC): each `tests/test_*.py` and `python tests/check_setup.py` pass, with the PowerShell step. Not run there: file
-symbolic links, `build.sh`, the gcc and ASan steps, a license file that cannot be read (needs a POSIX system) and OWV. The OWV,
-`unittest discover` and user guide results in the Windows rows are from before those changes.
-Commit 8a76d81 was run on Windows 11 (Python 3.12): each `tests/test_*.py` passes (11 scripts). The warning that `dump.py`, `check.py` and
-`install_isolated.py` print, added after that, has been run on Linux only.
+The latest run on Windows 11 (Python 3.12, MSVC): each `tests/test_*.py` and `python tests/check_setup.py` pass. Not run there: file symbolic
+links, `build.sh`, the gcc and ASan steps, a license file that cannot be read (needs a POSIX system) and OWV. The OWV, `unittest discover`,
+Korean-folder and user guide results in the Windows rows are older.
 
 The viewer is OpenWaveViewer (OWV). The format is the invented sample format in `examples/synth/`.
 
