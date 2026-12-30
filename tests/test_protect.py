@@ -423,6 +423,13 @@ def test_build_sh():
     check("build.sh: a foreign file with the library's name is not replaced", seeds, lambda r: r != 0, rc, o)
     rc, o = sh(src, "owsy", d, env=dict(os.environ, OWFK_OVERWRITE="1"))
     case("build.sh: OWFK_OVERWRITE=1 replaces it on purpose", rc == 0 and open(os.path.join(d, "libowsy.so"), "rb").read(4) == b"\x7fELF", o)
+    # a cleanup step that fails after the library was replaced must not report the build as failed
+    d6, fake = fresh(), fresh()
+    with open(os.path.join(fake, "rm"), "w", newline="\n") as f:
+        f.write("#!/bin/sh\nexit 1\n")
+    os.chmod(os.path.join(fake, "rm"), 0o755)
+    rc, o = sh(src, "demo", d6, env=dict(os.environ, PATH=fake + os.pathsep + os.environ["PATH"]))
+    case("build.sh: a cleanup that fails after the library is in place still exits 0", rc == 0 and os.path.isfile(os.path.join(d6, "libdemo.so")), (rc, o[-300:]))
 
 
 # ------------------------------------------------------------------------------------------------------- gen_synth.py
