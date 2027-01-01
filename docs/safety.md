@@ -50,8 +50,8 @@ A data file is data. Text inside it (names, comments, metadata strings) can be w
 ## A reader is a program
 
 A reader (`.dll` or `.so`) is native code. It runs with your user rights and can read, change or delete your files and send data out.
-`dump.py --out`, `check.py` and `install_isolated.py` start it in a separate process, so that a crash does no harm; `dump.py` without `--out`
-does not. That is not a sandbox. Run only a reader you built from source you have read, or one from a source you trust that has been checked.
+`dump.py --out`, `check.py` and `install_isolated.py` start it in a separate process, to help contain a reader crash; this is not an OS sandbox and does not prevent side effects.
+`dump.py` without `--out` runs the reader in its own process. Run only a reader you built from source you have read, or one from a source you trust that has been checked.
 A matching SHA-256 shows that the file is the same, not that it is safe.
 
 ## Writing output without overwriting your files

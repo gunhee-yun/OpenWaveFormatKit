@@ -10,7 +10,7 @@ compatibility: Needs Python 3.8+ (standard library only) and a shell. The script
 Goal: from one or a few files, produce a spec draft where every claim says how it was checked. The draft is not a
 reader; `waveform-reader-builder` builds that.
 
-This skill contains no reader and holds no direct information about any file format.
+This skill contains no reader and does not provide specifications for existing third-party formats.
 You work out the layout of the user's file from the file and from facts the user gives you.
 
 ## Boundaries (the same in all three skills)

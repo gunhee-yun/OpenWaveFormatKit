@@ -27,7 +27,7 @@ This is the kind of data the kit's scripts handle. It is not a list of supported
 
 ## Not tested or not supported yet
 
-- Any real file format. The kit contains no direct information about any file format; the agent tries to develop a reader for a format you are allowed to analyze.
+- Any real file format. The kit does not provide specifications for existing third-party formats; the agent tries to develop a reader for a format you are allowed to analyze.
 - An agent session (Claude Code or Codex) that does the whole worked example of the guide. Both find the skills; no full task was run.
 - Viewers other than OWV.
 - Real EDA waveform formats: the kit was run on the sample format only.

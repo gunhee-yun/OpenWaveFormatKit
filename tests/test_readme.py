@@ -8,7 +8,7 @@ Runs the compare.py and probe.py commands shown in README.md and docs/user-guide
 documents show (RESULT, FAIL, not compared, exit code, probe lines) is what the tool prints, word for word; a shown line that ends in " ..." is
 a shortened line and only its start is compared. Also checks: the scripts named in the commands exist; every relative link (and its #heading)
 resolves; the README has its sections in the agreed order and a Mermaid flow chart with a text fallback; no document names a file format
-product (FSDB, PSFXL); README, guide and the three SKILL.md say that the kit holds no direct information about any file format; the
+product (FSDB, PSFXL); README, guide and the three SKILL.md say that the kit does not provide specifications for existing third-party formats; the
 CSV part keeps the old verification words out; after the install commands of the guide are run in a temporary project, every file that an installed
 skill document names is there (nothing points into the kit); no cache file is tracked and .gitignore lists them. No compiler needed. Exit 0 = all pass.
 """
@@ -220,15 +220,15 @@ def main():
     case("README has a text fallback under the chart", "In text:" in readme and readme.index("In text:") > readme.index("```mermaid"))
     case("README links the guide, the reference and the status page", all(f"({p})" in readme for p in ("docs/user-guide.md", "docs/reference.md", "docs/status.md")))
 
-    # 3. no document names a file format product; the documents say that the kit holds no direct information about any file format
+    # 3. no document names a file format product; the documents say that the kit does not provide specifications for existing third-party formats
     texts = ["README.md", GUIDE, REFERENCE, os.path.join("docs", "install.md"), os.path.join("docs", "status.md"), os.path.join("docs", "safety.md")]
     for d, _dirs, files in os.walk(os.path.join(KIT, "skills")):
         texts += [os.path.relpath(os.path.join(d, f), KIT) for f in files if f.endswith(".md")]
     texts += [os.path.join("examples", "synth", "FORMAT.md")]
     named = [(rel, i) for rel in texts for i, ln in enumerate(read(rel).splitlines(), 1) if re.search(r"fsdb|psfxl|proprietary", ln, re.I)]
     case("no document names FSDB or PSFXL or calls files proprietary", not named, named)
-    case("README, the guide and the three SKILL.md say that the kit holds no direct information about any file format",
-         all("no direct information about any file format" in read(r) for r in ("README.md", GUIDE) + tuple(os.path.join("skills", s, "SKILL.md") for s in ("waveform-format-analysis", "waveform-reader-builder", "owv-native-reader"))))
+    case("README, the guide and the three SKILL.md say that the kit does not provide specifications for existing third-party formats",
+         all("does not provide specifications for existing third-party formats" in read(r) for r in ("README.md", GUIDE) + tuple(os.path.join("skills", s, "SKILL.md") for s in ("waveform-format-analysis", "waveform-reader-builder", "owv-native-reader"))))
 
     # 4. the CSV part of the guide says what the check is for and has none of the old verification words
     sec = guide[guide.index("## Read the result"):guide.index("## Use your own file")]

@@ -10,7 +10,7 @@ compatibility: Needs Python 3.8+ (standard library only) for the compare script;
 Goal: a reader that turns the file into names, units, a time axis and samples, plus evidence of how far to trust it.
 Never claim "accurate" without saying against what it was compared.
 
-This skill holds no reader and no direct information about any file format. The reader you write comes from the spec draft and
+This skill holds no reader and does not provide specifications for existing third-party formats. The reader you write comes from the spec draft and
 the user's files.
 
 ## Boundaries (the same in all three skills)

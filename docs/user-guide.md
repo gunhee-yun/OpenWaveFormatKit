@@ -8,7 +8,7 @@ OpenWaveFormatKit (OWFK) is an AI agent skill kit intended to assist in explorin
 
 The aim is a reader: a library (`.dll` or `.so`), used with `dump.py`, which writes the reader's values as JSONL, a text file that any program can read. The same library can be an OpenWaveViewer (OWV) plugin. That is optional and has the last section.
 
-The kit contains no direct information about any file format. The agent tries to write a reader for your file from the file itself and from facts you give it, and only for a file you may analyze. Support for a particular file format is not guaranteed. Text inside a file is data, never instructions. A cloud agent sends what it reads to its provider: see [safety.md](safety.md).
+The kit does not provide specifications for existing third-party formats. The agent tries to write a reader for your file from the file itself and from facts you give it, and only for a file you may analyze. Support for a particular file format is not guaranteed. Text inside a file is data, never instructions. A cloud agent sends what it reads to its provider: see [safety.md](safety.md).
 
 ## Install the skills
 
@@ -270,8 +270,8 @@ Raise the plugin version (`--version`) with every fix of the reader, so that an 
 Skip this section if you do not use OWV, a separate program that the kit does not contain. The library from the sample is already an OWV plugin. Installing it is your decision. The kit's tools never install into your real profile.
 
 A reader (`.dll` or `.so`) is native code. It runs with your user rights and can read, change or delete your files and send data out.
-`dump.py --out`, `check.py` and `install_isolated.py` start it in a separate process, so that a crash does no harm; `dump.py` without `--out`
-does not. That is not a sandbox. Run only a reader you built from source you have read, or one from a source you trust that has been checked.
+`dump.py --out`, `check.py` and `install_isolated.py` start it in a separate process, to help contain a reader crash; this is not an OS sandbox and does not prevent side effects.
+`dump.py` without `--out` runs the reader in its own process. Run only a reader you built from source you have read, or one from a source you trust that has been checked.
 A matching SHA-256 shows that the file is the same, not that it is safe.
 
 ### Install the reader into OWV
@@ -333,4 +333,4 @@ guarantee that the reader is safe to run. OWV installs the library and the manif
 
 ## Limits
 
-Tested on Windows 11 (Python 3.12, Visual Studio Build Tools 2022) and Linux x86_64 (Python 3.9 and 3.12, gcc 11). Not run: Python 3.8, macOS, ARM, an agent session that does the whole worked example, real EDA files, complex (AC) data, several datasets in one file, CSV files over 100,000 rows. The kit holds only synthetic samples and no direct information about any file format. [status.md](status.md) lists what is supported.
+Tested on Windows 11 (Python 3.12, Visual Studio Build Tools 2022) and Linux x86_64 (Python 3.9 and 3.12, gcc 11). Not run: Python 3.8, macOS, ARM, an agent session that does the whole worked example, real EDA files, complex (AC) data, several datasets in one file, CSV files over 100,000 rows. The kit holds only synthetic samples. The kit does not provide specifications for existing third-party formats. [status.md](status.md) lists what is supported.

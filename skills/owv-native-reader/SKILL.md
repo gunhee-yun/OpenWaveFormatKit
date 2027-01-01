@@ -14,7 +14,7 @@ and the evidence levels. If a user asks only for the library, use this skill alo
 The library is useful without OWV: `dump.py` prints what it reads as JSONL, and any program can use that. Steps 1 (Data gate) to 5 (Dump) and step 8 (Damaged files) need no OWV.
 Steps 6 (Conformance) and 7 (Install) are only for users who have OWV. Do not ask a user who does not use OWV to do them.
 
-This skill holds no direct information about any file format.
+This skill does not provide specifications for existing third-party formats.
 
 ## Boundaries (the same in all three skills)
 
