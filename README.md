@@ -41,7 +41,7 @@ trusted numbers and prints the result.
   `owfk`: `git clone https://github.com/gunhee-yun/OpenWaveFormatKit owfk` gives that name. Otherwise rename the folder, or write its path where the guide says `../owfk`.
 - Windows 11 or Linux x86_64.
 - Python 3.8 or newer (tested with 3.9 and 3.12). Below, `python` is the command of that Python: `python` or `py -3` on Windows, `python3` on Linux.
-- A C compiler: Visual Studio Build Tools with the C++ workload on Windows, gcc on Linux.
+- A C compiler: Visual Studio Build Tools with the C++ workload on Windows (no Developer Command Prompt needed), gcc on Linux.
 - For the agent steps: Claude Code or Codex.
 - OpenWaveViewer only if you want the optional plugin (below).
 
@@ -111,6 +111,7 @@ If you use OWV, remember that a reader is a program with your rights (see [Quick
 1. In OWV choose Settings > Reader Manager > Import package and pick `<id>.owvplugin.zip`, which `build.py` writes next to the library (the Quick Start
    made `try/owsy.owvplugin.zip`). The manifest `<id>.owvplugin.json` next to the library also works.
 2. OWV asks you to approve the reader. Approve it.
+3. Choose File > Open WaveFile… and open `examples/synth/sample/basic.owsy`. The reader is `owsy`; you see five signals: `clk`, and four under `top`.
 
 The reader stays installed after a restart. Revoke approval in the Reader Manager removes it. Details, and a scratch-folder install for developers:
 [the guide](docs/user-guide.md#openwaveviewer-plugin-optional).

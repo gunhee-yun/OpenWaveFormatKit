@@ -128,7 +128,7 @@ python .claude/skills/waveform-reader-builder/scripts/compare.py basic.expected.
 Expect `MATCH` and exit 0. The first line (size and time of the file) differs on your computer; the size depends on the folder path:
 
 ```text
-actual: actual.jsonl (29475 bytes, 6 lines, last written 2026-12-25 20:10:56, 33 s ago)
+actual: actual.jsonl (... bytes, 6 lines, last written 2026-12-25 20:10:56, 33 s ago)
 RESULT: MATCH (0 difference(s), 5 expected signal(s); 5 sample by sample)
 exit code 0: the complete check passed
 ```
@@ -283,16 +283,19 @@ python .claude/skills/owv-native-reader/scripts/check_package.py build/<id>.owvp
 You need an OWV version that has **Settings > Reader Manager > Import package**.
 
 - **Install:** choose **Settings > Reader Manager > Import package** and pick the `.owvplugin.zip`. OWV shows where it came from, its id, version, file types and hash, and asks you to approve it. If OWV ships a reader with the same id, you choose which one to use. The shipped file is not changed.
+- **Open:** after you approve, choose **File > Open WaveFile…** and open `basic.owsy`. The reader is `owsy`; you see five signals: `clk`, and four under `top`.
 - **Stays installed:** the reader is still there after OWV restarts.
 - **Replace:** raise `--version`, build again and import the new package. The license documents of the package stay in it (see [Give a reader to others](#give-a-reader-to-others)).
 - **Approve again:** any change to the library or the manifest asks again, also under the same version. The same bytes are not asked again. Cancel keeps what you had.
-- **Remove or go back:** select the row in the Reader Manager. **Revoke approval** removes the reader; **Revert to previous** and **Use bundled** go back to another copy. Reload files that are already open.
-- **Check which copy read your file:** the Readers table shows the library path, version, SHA-256 and why. If a built-in or shipped reader opened the file, yours was not tested.
-- **File types that OWV reads itself:** the built-in reader stays the default. Choose yours in Settings > Readers or in the Reader box of File > Open.
+- **Remove or switch:** select the row in the Reader Manager. **Revoke approval** removes the imported reader; **Always use this one** switches to another installed copy. Reload files that are already open.
+- **Check which copy read your file:** the Readers table shows **Library**, **Version** and **Why**. If a built-in or shipped reader opened the file, yours was not tested.
+- **File types that OWV reads itself:** the built-in reader stays the default. Choose yours in **Settings > Preferences > Readers** or in the Reader box of **File > Open WaveFile…**.
 
 A library without a manifest is not loaded. To import a library that has none, write `<id>.owvplugin.json` next to it (the id the library reports and the file types it reads; see `assets/manifest.example.json`) and import that file.
 
 ### Try it in a scratch folder (for developers)
+
+This needs the OpenWaveViewer source code.
 
 This installs the plugin into a throwaway folder and leaves your own OWV profile alone.
 

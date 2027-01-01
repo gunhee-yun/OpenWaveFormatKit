@@ -143,7 +143,7 @@ python <skills>/owv-native-reader/scripts/check_package.py build/ID.owvplugin.zi
    - If it fails, `references/troubleshooting.md` has rows for the usual causes.
 7. **Install.** Only if the user has OWV: the user installs the reader themselves. After reading the source, they choose Settings > Reader Manager > Import package,
    pick `build/<id>.owvplugin.zip` (or the manifest next to the library) and approve it. It stays installed after a restart. To replace it: raise
-   `--version`, rebuild, import again (OWV asks again). To remove it: Revoke approval. To go back: Revert to previous or Use bundled.
+   `--version`, rebuild, import again (OWV asks again). To remove it: Revoke approval. To use another installed copy: Always use this one.
    If the program or task that asked for the reader gives its own install instruction, that takes precedence over the zip.
    Never approve or import for the user.
    Developer option, if the user agreed: install into an isolated directory (`references/install-isolated.md`). The reader then waits in
