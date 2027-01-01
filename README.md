@@ -101,7 +101,7 @@ You run the original tool: the agent asks you for small experiments and exports.
 
 A reader you build with the kit is a library that OpenWaveViewer (OWV) can load as a plugin. You can skip this: the library and the JSONL output work without OWV.
 
-**With an AI agent:** you do two things in the window, Import package and Approve. Then ask your agent to check the reader through `owv-mcp` (OpenWaveViewer's MCP server, set up in your agent; you need an OWV version that has it). It needs no window and no menu names. For example: "I approved the owsy reader. Check it through owv-mcp: open examples/synth/sample/basic.owsy and compare every value with examples/synth/sample/basic.expected.jsonl." No MCP tool can approve a reader, on purpose. Without an agent, use the menus as below.
+**With an AI agent:** you do two things in the window, Import package and Approve. Then ask your agent to check the reader through `owv-mcp` (OpenWaveViewer's MCP server, set up in your agent; you need an OWV version that has it). It needs no window and no menu names. For example: "I approved the owsy reader. Check it through owv-mcp: open examples/synth/sample/basic.owsy and compare every value with examples/synth/sample/basic.expected.jsonl." No MCP tool can approve a reader, on purpose. The check covers only what the reference file covers; with a reference for part of the data it is a partial check. A mismatch is not always a decoding error: the agent first checks the reader, signal mapping, units and range. Without an agent, use the menus as below.
 
 If you use OWV, remember that a reader is a program with your rights (see [Quick Start](#quick-start)). Then install it:
 
