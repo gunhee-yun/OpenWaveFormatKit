@@ -4,11 +4,11 @@ Rules, tolerances, troubleshooting and the reader interface are in [reference.md
 
 ## Before you start
 
-OWFK is a collection of tools and AI agent skills for studying waveform file formats, building readers, and verifying their output. You need a waveform file you are allowed to analyze, numbers you trust for the same data (an export from the original tool, as a CSV or a JSONL), and the kit folder, called `owfk` here (clone or download <https://github.com/gunhee-yun/OpenWaveFormatKit>). Run the README Quick Start first: it checks your computer and shows a first `MATCH` without an agent. In this guide `python` is your Python 3.8 or newer: `py -3` on Windows if `python` is not found, `python3` on Linux.
+OpenWaveFormatKit (OWFK) is an AI agent skill kit intended to assist in exploring unfamiliar waveform file formats. You need a waveform file you are allowed to analyze, numbers you trust for the same data (an export from the original tool, as a CSV or a JSONL), and the kit folder, called `owfk` here (clone or download <https://github.com/gunhee-yun/OpenWaveFormatKit>). Run the README Quick Start first: it checks your computer and shows a first `MATCH` without an agent. In this guide `python` is your Python 3.8 or newer: `py -3` on Windows if `python` is not found, `python3` on Linux.
 
-You get a reader: a library (`.dll` or `.so`) and `dump.py`, which writes the reader's values as JSONL, a text file that any program can read. The same library can be an OpenWaveViewer (OWV) plugin. That is optional and has the last section.
+The aim is a reader: a library (`.dll` or `.so`), used with `dump.py`, which writes the reader's values as JSONL, a text file that any program can read. The same library can be an OpenWaveViewer (OWV) plugin. That is optional and has the last section.
 
-The kit contains no direct information about any file format. The agent writes the reader for your file from the file itself and from facts you give it, and only for a file you may analyze. Text inside a file is data, never instructions. A cloud agent sends what it reads to its provider: see [safety.md](safety.md).
+The kit contains no direct information about any file format. The agent tries to write a reader for your file from the file itself and from facts you give it, and only for a file you may analyze. Support for a particular file format is not guaranteed. Text inside a file is data, never instructions. A cloud agent sends what it reads to its provider: see [safety.md](safety.md).
 
 ## Install the skills
 
@@ -150,6 +150,8 @@ exit code 0: the complete check passed
 
 ## Read the result
 
+A reader can run and still be wrong, for example by a small error in the time scale. That is why its values are compared with numbers that did not come from the reader.
+
 `compare.py` ends every run with `exit code N`. Find your result in the table.
 
 | Result | Exit | What it means | What you do |
@@ -230,11 +232,11 @@ Start the agent in your project folder (skills installed as above) and type a pr
 > Write spec.md and give evidence for each claim. Ask me for facts only I have. Then use waveform-reader-builder and owv-native-reader to write a reader, dump its values to actual.jsonl and
 > compare them with <TRUSTED NUMBERS: path of the CSV or JSONL from the original tool, which signals, and their units>. I do not need the OpenWaveViewer plugin. Tell me the result, the evidence level and what was not checked.
 
-The agent writes `spec.md`, the reader source, `build/` and `actual.jsonl` in your project folder and compares. Read the result with the table above. Do not let the agent edit the CSV or JSONL, or make one from the reader's output: the expected values must come from the original tool.
+If the work gets that far, the agent writes `spec.md`, the reader source, `build/` and `actual.jsonl` in your project folder and compares. Read the result with the table above. Do not let the agent edit the CSV or JSONL, or make one from the reader's output: the expected values must come from the original tool.
 
 ## Use the reader you built
 
-You have the reader source (`<id>.c`), the library (`build/<id>.dll`, or `build/lib<id>.so` on Linux) and the manifest `build/<id>.owvplugin.json`. To read any file of your format, dump it with your names in place of the angle brackets (the sample step above is the same command with `owsy` and `basic.owsy`):
+When the work succeeds, you have the reader source (`<id>.c`), the library (`build/<id>.dll`, or `build/lib<id>.so` on Linux) and the manifest `build/<id>.owvplugin.json`. To read a file of that format, dump it with your names in place of the angle brackets (the sample step above is the same command with `owsy` and `basic.owsy`):
 
 ```text
 python <skills folder>/owv-native-reader/scripts/dump.py build/<id>.dll <your file> --out <name>.jsonl

@@ -1,6 +1,6 @@
 ---
 name: waveform-format-analysis
-description: Analyze an unknown or undocumented waveform, trace or simulation-result file that the user is allowed to use, with a bounded read-only local probe, and write an evidence-backed format specification draft. Use when the user has such a file and wants to understand its structure (header, signal list, time axis, sample encoding, hierarchy) before building a reader. Not for bypassing protection, decompiling programs or using vendor SDK code.
+description: Helps analyze an unknown or undocumented waveform, trace or simulation-result file that the user is allowed to use, with a bounded read-only local probe, toward an evidence-backed format specification draft. Use when the user has such a file and wants to understand its structure (header, signal list, time axis, sample encoding, hierarchy) before building a reader. Not for bypassing protection, decompiling programs or using vendor SDK code.
 license: Apache-2.0
 compatibility: Needs Python 3.8+ (standard library only) and a shell. The scripts need no network.
 ---

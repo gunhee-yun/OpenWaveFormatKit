@@ -1,6 +1,6 @@
 ---
 name: waveform-reader-builder
-description: Build and independently verify a reader for a waveform or simulation-result file format from a written spec draft, and compare its output against expected values using canonical JSONL and a bounded compare script. Use when the user has a format spec draft (or a documented format) and sample files they are allowed to use and wants working reader code plus honest evidence of how correct it is. Works without any particular viewer; the owv-native-reader skill covers the OpenWaveViewer plugin target.
+description: Helps build and independently check a reader for a waveform or simulation-result file format from a written spec draft, and compare its output against expected values using canonical JSONL and a bounded compare script. Use when the user has a format spec draft (or a documented format) and sample files they are allowed to use and wants working reader code plus honest evidence of how correct it is. Works without any particular viewer; the owv-native-reader skill covers the OpenWaveViewer plugin target.
 license: Apache-2.0
 compatibility: Needs Python 3.8+ (standard library only) for the compare script; the reader itself may be in any language the user has installed.
 ---

@@ -1,23 +1,17 @@
 # OpenWaveFormatKit (OWFK)
 
-A collection of tools and AI agent skills for studying waveform file formats, building readers, and verifying their output.
+OpenWaveFormatKit is a general-purpose AI agent skill kit intended to assist in exploring unfamiliar waveform file formats. It provides guidance, example scripts, and sample data that may help with format analysis.
 
-- In: a waveform file you are allowed to analyze, and numbers you trust for the same data (an export from the original tool).
-- Out: a format description (`spec.md`), a reader (one C file, built to a `.dll` or `.so` library), the reader's values as JSONL (a text file, one JSON object per line),
-  and a check result that says how far to trust them.
-
-OWFK contains no direct information about any file format. Its only reader is for an invented sample format.
+Use only data you are authorized to analyze. Support for any particular file format is not guaranteed.
 
 ## Overview
 
-Three agent skills (instruction files that Claude Code and Codex read) and a few Python scripts that use only the standard library. The skills
-tell the agent how to analyze a file, how to write a reader and how to check it. The scripts probe a file, build a reader, dump its values and
-compare them with your numbers.
+Three agent skills (instruction files that Claude Code and Codex read) and a few example scripts in Python, standard library only. The sample is made-up data in an
+invented format, with a template reader for that format. The kit holds no direct information about any file format.
 
 ## Purpose
 
-A reader can run and still be wrong, for example by a small error in the time scale. The skills make the agent write down the evidence for each
-claim about the file, and compare the reader's values with numbers that did not come from the reader.
+To help you explore a waveform file format and, where the analysis succeeds, to help you write a reader for it.
 
 ## How It Works
 
@@ -32,8 +26,8 @@ flowchart LR
     C --> X["result and exit code"]
 ```
 
-In text: the agent analyzes your file and writes `spec.md`, then the reader. `dump.py` writes the reader's values and `compare.py` compares them with your
-trusted numbers and prints the result.
+In text: the agent analyzes your file and can help you write `spec.md` (a description of the format), then a reader. `dump.py` writes the reader's values and
+`compare.py` compares them with your trusted numbers. The [user guide](docs/user-guide.md#read-the-result) explains the result.
 
 ## What You Need
 
@@ -61,7 +55,7 @@ It writes a folder `try` with the built reader, and may leave Python cache folde
 python tests/check_setup.py
 ```
 
-2. Read the sample waveform with a reader built from the template. This creates the folder `try` inside the kit folder. The build prints `built ...`, `manifest ...` and `package ...`
+2. Read the sample waveform (made-up data) with the reader built from the template. This creates the folder `try` inside the kit folder. The build prints `built ...`, `manifest ...` and `package ...`
    (the compiler may print lines before them). The dump prints nothing but a warning about running readers (on stderr).
 
 ```sh
@@ -77,7 +71,7 @@ RESULT: MATCH (0 difference(s), 5 expected signal(s); 5 sample by sample)
 exit code 0: the complete check passed
 ```
 
-`MATCH` means every sample of the five signals equals the values that the sample generator computed from formulas.
+`MATCH` means every sample of the five signals of this made-up sample equals the values that the sample generator computed from formulas. It says nothing about another file or format.
 
 3. Remove the Python cache folders (`__pycache__`), so that the guide can copy the skills out of the kit cleanly. Keep `try`: it holds the reader you built.
    Delete it when you no longer need that reader.
@@ -105,7 +99,7 @@ You run the original tool: the agent asks you for small experiments and exports.
 
 ## OpenWaveViewer Integration (Optional)
 
-The reader you build is a library that OpenWaveViewer (OWV) can load as a plugin. You can skip this: the library and the JSONL output work without OWV.
+A reader you build with the kit is a library that OpenWaveViewer (OWV) can load as a plugin. You can skip this: the library and the JSONL output work without OWV.
 
 **With an AI agent:** you do two things in the window, Import package and Approve. Then ask your agent to check the reader through `owv-mcp` (OpenWaveViewer's MCP server, set up in your agent; you need an OWV version that has it). It needs no window and no menu names. For example: "I approved the owsy reader. Check it through owv-mcp: open examples/synth/sample/basic.owsy and compare every value with examples/synth/sample/basic.expected.jsonl." No MCP tool can approve a reader, on purpose. Without an agent, use the menus as below.
 
@@ -121,7 +115,7 @@ The reader stays installed after a restart. Revoke approval in the Reader Manage
 
 ## Supported Scope and Limitations
 
-- Supported: analog signals with one time axis per file, a reader in one C file, and a check of its values against a JSONL or CSV export.
+- In scope: analog signals with one time axis per file, a reader in one C file, and a check of its values against a JSONL or CSV export. This does not mean that a given file format will work.
 - Not supported: complex (AC) data, several datasets in one file.
 - Limits: the kit was tested on its invented sample format only, on Windows 11 and Linux x86_64. A CSV check can find a contradiction but cannot
   prove a reader right.

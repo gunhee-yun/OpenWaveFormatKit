@@ -1,13 +1,13 @@
 ---
 name: owv-native-reader
-description: Write, build and check a native reader plugin (single-file C, no dependencies by default, Windows or Linux) for the OpenWaveViewer (OWV) plugin ABI 1.x from a format spec draft. Use when the user wants a waveform file format to open in OWV, or wants a reader that follows the OWV Reader Spec; includes the pinned ABI header and spec, a working single-file template, a build script, the conformance-check wrapper and an install guide (import into OWV, or an isolated folder).
+description: Helps write, build and check a native reader plugin (single-file C, no dependencies by default, Windows or Linux) for the OpenWaveViewer (OWV) plugin ABI 1.x from a format spec draft. Use when the user wants a waveform file format to open in OWV, or wants a reader that follows the OWV Reader Spec; includes the pinned ABI header and spec, a single-file template for the kit's invented sample format, a build script, the conformance-check wrapper and an install guide (import into OWV, or an isolated folder).
 license: Apache-2.0
 compatibility: Needs a C compiler (MSVC Build Tools on Windows; gcc or cc on Linux; clang is untested), Python 3.8+ for the scripts, and for the conformance check an OWV source tree plus Python with numpy. Everything except check.py and the final viewer steps works without OWV.
 ---
 
 # OWV native reader
 
-Turns a spec draft (from `waveform-format-analysis`) into a native library (`.dll` or `.so`) that `dump.py` can run and that OWV
+Helps turn a spec draft (from `waveform-format-analysis`) into a native library (`.dll` or `.so`) that `dump.py` can run and that OWV
 can load, and checks that it follows the contract. `waveform-reader-builder` steps 4 (Write the reader) to 6 (Write output) are done with this skill; that skill does the comparison
 and the evidence levels. If a user asks only for the library, use this skill alone and say that no value was compared.
 

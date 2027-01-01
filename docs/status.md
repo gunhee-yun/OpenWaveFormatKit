@@ -19,13 +19,15 @@ The viewer is OpenWaveViewer (OWV). The format is the invented sample format in 
 
 ## Supported today
 
+This is the kind of data the kit's scripts handle. It is not a list of supported file formats.
+
 - Analog signals with one time axis per file (real values).
 - Reader plugins for OWV, plugin interface 1.0 with full signal names from 1.1 (the template); the rest of 1.1 is described in the specification.
 - A quick check of a reader's output against a CSV export from the original tool: it finds contradictions (`DIFFERENT`, exit 1) and otherwise says `CONSISTENT` (exit 3, not a proof: a CSV holds only some points with rounded digits). The complete check is a JSONL file of expected values for every sample (`MATCH`, exit 0).
 
 ## Not tested or not supported yet
 
-- Any real file format. The kit contains no direct information about any file format; the agent develops a reader for a format you are allowed to analyze.
+- Any real file format. The kit contains no direct information about any file format; the agent tries to develop a reader for a format you are allowed to analyze.
 - An agent session (Claude Code or Codex) that does the whole worked example of the guide. Both find the skills; no full task was run.
 - Viewers other than OWV.
 - Real EDA waveform formats: the kit was run on the sample format only.
