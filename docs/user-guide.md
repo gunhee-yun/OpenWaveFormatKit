@@ -282,6 +282,8 @@ python .claude/skills/owv-native-reader/scripts/check_package.py build/<id>.owvp
 
 You need an OWV version that has **Settings > Reader Manager > Import package**.
 
+**With an AI agent:** you do two things in the window, Import package and Approve. Then ask your agent to check the reader through `owv-mcp` (OpenWaveViewer's MCP server, set up in your agent; you need an OWV version that has it). It needs no window and no menu names. For example: "I approved the owsy reader. Check it through owv-mcp: open basic.owsy and compare every value with basic.expected.jsonl." No MCP tool can approve a reader, on purpose. Without an agent, use the menus as below.
+
 - **Install:** choose **Settings > Reader Manager > Import package** and pick the `.owvplugin.zip`. OWV shows where it came from, its id, version, file types and hash, and asks you to approve it. If OWV ships a reader with the same id, you choose which one to use. The shipped file is not changed.
 - **Open:** after you approve, choose **File > Open WaveFile…** and open `basic.owsy`. The reader is `owsy`; you see five signals: `clk`, and four under `top`.
 - **Stays installed:** the reader is still there after OWV restarts.

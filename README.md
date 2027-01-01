@@ -106,6 +106,9 @@ You run the original tool: the agent asks you for small experiments and exports.
 ## OpenWaveViewer Integration (Optional)
 
 The reader you build is a library that OpenWaveViewer (OWV) can load as a plugin. You can skip this: the library and the JSONL output work without OWV.
+
+**With an AI agent:** you do two things in the window, Import package and Approve. Then ask your agent to check the reader through `owv-mcp` (OpenWaveViewer's MCP server, set up in your agent; you need an OWV version that has it). It needs no window and no menu names. For example: "I approved the owsy reader. Check it through owv-mcp: open examples/synth/sample/basic.owsy and compare every value with examples/synth/sample/basic.expected.jsonl." No MCP tool can approve a reader, on purpose. Without an agent, use the menus as below.
+
 If you use OWV, remember that a reader is a program with your rights (see [Quick Start](#quick-start)). Then install it:
 
 1. In OWV choose Settings > Reader Manager > Import package and pick `<id>.owvplugin.zip`, which `build.py` writes next to the library (the Quick Start

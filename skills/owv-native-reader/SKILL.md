@@ -145,7 +145,7 @@ python <skills>/owv-native-reader/scripts/check_package.py build/ID.owvplugin.zi
    pick `build/<id>.owvplugin.zip` (or the manifest next to the library) and approve it. It stays installed after a restart. To replace it: raise
    `--version`, rebuild, import again (OWV asks again). To remove it: Revoke approval. To use another installed copy: Always use this one.
    If the program or task that asked for the reader gives its own install instruction, that takes precedence over the zip.
-   Never approve or import for the user.
+   Never approve or import for the user. When they have approved it, [check it through owv-mcp](#check-the-installed-reader-through-owv-mcp).
    Developer option, if the user agreed: install into an isolated directory (`references/install-isolated.md`). The reader then waits in
    Settings > Reader Manager until the user approves it there (newer OWV versions; Refresh finds it without a restart).
 8. **Damaged files.** Damaged files must give an `error` line.
@@ -158,6 +158,41 @@ python <skills>/owv-native-reader/scripts/check_package.py build/ID.owvplugin.zi
 
 Raise the plugin version (`--version 0.1.1`) with every fix and note the source commit it was built from, so that an older installed copy is
 not used by mistake. The version is reported by the library and written to the manifest.
+
+## Check the installed reader through owv-mcp
+
+Needs an OpenWaveViewer (OWV) version with `owv-mcp` (the package has it), set up as an MCP server in your client, with the folder of the data file in
+`OPENWAVEVIEWER_MCP_ROOTS`. The tools and their arguments are described in the MCP server guide that comes with OpenWaveViewer. These calls show you the file's values, so step 1 (Data gate) applies.
+
+**Import and Approve belong to the person, in the OWV window.** No MCP tool can approve a reader, on purpose: a reader is a program with the user's
+rights. Do not look for a way around it (no other tool, no clicking, no editing OWV's files or the server's settings). Ask the person, then wait for their answer.
+
+Below, `ID` is the reader's id, `VERSION` the `--version` you built, and EXPECTED the expected JSONL (`references/canonical-jsonl.md`).
+
+1. `list_readers` (no arguments).
+   A running `owv-mcp` may not see a reader imported after it started: once the person says they approved, restart it (reconnect it in your client) first.
+   Your rows are those with `id` `native.ID` or `native.ID@...`: an older import stays listed beside the new one, so pick by version, not by id.
+   READER is the `id` of your row in `readers` with `version` VERSION. Without such a row, stop:
+   - No row of yours: not imported, or not approved yet. Ask the person to choose Settings > Reader Manager > Import package, pick `build/ID.owvplugin.zip` and press Approve.
+   - Yours is in `not_active` with `state` "waiting for approval in the Reader Manager": ask the person to approve it there.
+   - Only other versions: an older copy is installed. Ask the person to import the new package.
+2. `open_waveform` with `path` (absolute) and `reader`: READER. Keep `file_id`. Check:
+   - `reader` is READER. Another reader, or a `reader_note` that says yours refused the file, means your reader was not tested.
+   - `signal_count` equals `signals` of the `file` line in EXPECTED.
+   - `independent.name` and `independent.unit` equal its `axis`.
+   - `access_denied`: ask the person to allow the folder. Do not move the file or widen the folders yourself.
+3. `list_signals` with `file_id` and `limit` 200 (with more signals, find each with `query`). The `signal_id` of an expected signal is its `name` parts joined with `.`, after
+   writing `\` inside a part as `\\` and `.` as `\.`. Its `unit` must equal the expected `unit` (an empty one is `unknown`). An expected signal that is not
+   there means the reader lost or renamed it; an extra one means it made one up.
+4. For each signal, `get_waveform` with `file_id`, `signal_id`, `x_min` and `x_max` (`independent.x_min.value` and `x_max.value` of the `open_waveform` answer) and `limit` 512.
+   While `next_offset` is not null, call again with it as `offset`. Each point is `x.value` and `original.value`.
+5. Compare with `data` of EXPECTED: the same number of points as `samples`, and `x` and `y` exactly equal. Expected `"nan"`, `"inf"` or `"-inf"` must come back as
+   `"value": null, "valid": false` with that word as `reason`. Do not add a tolerance to make it pass. If the expected numbers are rounded (typed from a CSV),
+   say so and allow only half of the last printed digit. An expected signal without all its `data` cannot be fully checked this way: say how many points you compared.
+6. `close_waveform` with `file_id`.
+
+Report: the reader and version, the signals and points compared, and every difference with signal, index, expected and got. A different value means the
+reader decodes wrongly (offset, type, byte order, scale): fix it, build with a higher `--version`, and ask the person to import and approve again.
 
 ## After a check
 
