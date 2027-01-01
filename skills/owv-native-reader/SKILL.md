@@ -168,6 +168,7 @@ Needs an OpenWaveViewer (OWV) version with `owv-mcp` (the package has it), set u
 rights. Do not look for a way around it (no other tool, no clicking, no editing OWV's files or the server's settings). Ask the person, then wait for their answer.
 
 Below, `ID` is the reader's id, `VERSION` the `--version` you built, and EXPECTED the expected JSONL (`references/canonical-jsonl.md`).
+EXPECTED is a complete reference when it has every signal of the file and all the `data` of each; otherwise it is partial.
 
 1. `list_readers` (no arguments).
    A running `owv-mcp` may not see a reader imported after it started: once the person says they approved, restart it (reconnect it in your client) first.
@@ -178,25 +179,26 @@ Below, `ID` is the reader's id, `VERSION` the `--version` you built, and EXPECTE
    - Only other versions: an older copy is installed. Ask the person to import the new package.
 2. `open_waveform` with `path` (absolute) and `reader`: READER. Keep `file_id`. Check:
    - `reader` is READER. Another reader, or a `reader_note` that says yours refused the file, means your reader was not tested.
-   - `signal_count` equals `signals` of the `file` line in EXPECTED.
+   - With a complete reference, `signal_count` equals `signals` of the `file` line in EXPECTED.
    - `independent.name` and `independent.unit` equal its `axis`.
    - `access_denied`: ask the person to allow the folder. Do not move the file or widen the folders yourself.
 3. `list_signals` with `file_id` and `limit` 200 (with more signals, find each with `query`). The `signal_id` of an expected signal is its `name` parts joined with `.`, after
    writing `\` inside a part as `\\` and `.` as `\.`. Its `unit` must equal the expected `unit` (an empty one is `unknown`). An expected signal that is not
-   there means the reader lost or renamed it; an extra one means it made one up. When an answer has `total_is_lower_bound` or
+   there means the reader lost or renamed it; with a complete reference, an extra one means it made one up. When an answer has `total_is_lower_bound` or
    `matched_is_lower_bound` true, not every name was looked at: a signal not found is then unverified, not missing.
-4. For each signal, `get_waveform` with `file_id`, `signal_id`, `x_min` and `x_max` (`independent.x_min.value` and `x_max.value` of the `open_waveform` answer) and `limit` 512.
+4. For each expected signal, `get_waveform` with `file_id`, `signal_id`, `x_min` and `x_max` (`independent.x_min.value` and `x_max.value` of the `open_waveform` answer) and `limit` 512.
    While `next_offset` is not null, call again with it as `offset`. Each point is `x.value` and `original.value`.
    One call answers only for the range asked for, in one segment. With more than one segment, do this for each, passing `segment_id`: `get_signal_info`
-   lists them in `segments`, and while `next_segment_offset` is not null, call it again with that as `segment_offset`, to the end.
-5. Compare with `data` of EXPECTED: the same number of points as `samples`, and `x` and `y` exactly equal. Expected `"nan"`, `"inf"` or `"-inf"` must come back as
+   lists them in `segments`, and while `next_segment_offset` is not null, call it again with that as `segment_offset`. Stop when `next_segment_offset` is null or absent.
+5. Compare with `data` of EXPECTED: `x` and `y` exactly equal and, with a complete reference, the same number of points as `samples`. With a partial one, compare only
+   the matched signals and the samples in scope. Expected `"nan"`, `"inf"` or `"-inf"` must come back as
    `"value": null, "valid": false` with that word as `reason`. Do not add a tolerance to make it pass. If the expected numbers are rounded (typed from a CSV),
    say so and allow only half of the last printed digit. An expected signal without all its `data` cannot be fully checked this way: say how many points you compared.
    A reference that covers only part of the data (some signals, points or segments) gives a partial check: report it as one.
 6. `close_waveform` with `file_id`.
 
 Report: the reader and version, the signals and points compared, whether the check was partial, and every difference with signal, index, expected and got.
-Before blaming the decoding for a difference, check the reader id, the signal mapping, the units and the range asked for. If those are right, the
+Before blaming the decoding for a difference, check the reader id, where EXPECTED came from, the signal mapping, the units, the sample alignment and the range asked for. If those are right, the
 reader decodes wrongly (offset, type, byte order, scale): fix it, build with a higher `--version`, and ask the person to import and approve again.
 
 ## After a check
